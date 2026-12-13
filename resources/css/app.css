@@ -629,3 +629,57 @@ footer.custom-footer hr {
 #imageLightboxModal .btn-close:hover {
     opacity: 1;
 }
+
+/* --- CHECKOUT TIME SLOTS --- */
+.btn-time-slot {
+    border: 1px solid #e5e7eb;
+    background-color: #ffffff;
+    color: #1f2937;
+    transition: all 0.2s ease;
+}
+
+.btn-time-slot:hover {
+    border-color: var(--burgundy-primary);
+    background-color: var(--burgundy-subtle);
+    color: var(--burgundy-primary);
+}
+
+.btn-time-slot.active {
+    background-color: var(--burgundy-primary);
+    border-color: var(--burgundy-primary);
+    color: #ffffff;
+    font-weight: 600 !important;
+    box-shadow: 0 2px 6px rgba(123, 17, 19, 0.25);
+}
+
+.btn-time-slot:disabled,
+.btn-time-slot.time-slot-disabled {
+    background-color: #f3f4f6;
+    border-color: #e5e7eb;
+    color: #9ca3af;
+    cursor: not-allowed;
+    text-decoration: line-through;
+    box-shadow: none;
+}
+
+.btn-time-slot:disabled:hover,
+.btn-time-slot.time-slot-disabled:hover {
+    background-color: #f3f4f6;
+    border-color: #e5e7eb;
+    color: #9ca3af;
+}
+
+.time-slots-wrapper {
+    animation: fadeInSlide 0.25s ease-out;
+}
+
+@keyframes fadeInSlide {
+    from {
+        opacity: 0;
+        transform: translateY(-6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}

@@ -4,16 +4,16 @@
 
 @section('content')
 <div class="container py-5" style="max-width: 800px;">
-    <nav aria-label="breadcrumb" class="mb-4">
+    <!-- <nav aria-label="breadcrumb" class="mb-4">
         <ol class="breadcrumb mb-0">
             <li class="breadcrumb-item"><a href="{{ route('home') }}" class="text-decoration-none text-muted">Trang chủ</a></li>
             <li class="breadcrumb-item active fw-bold text-primary-custom" aria-current="page">Tài khoản của tôi</li>
         </ol>
-    </nav>
+    </nav> -->
 
     <div class="text-center mb-4">
         <h2 class="fw-bold" style="font-family: 'Playfair Display', serif; color: #5c0d0f;">Hồ Sơ Cá Nhân</h2>
-        <p class="text-muted small">Quản lý thông tin tài khoản và bảo mật bảo vệ đơn hàng của bạn tại BAFlorist.</p>
+        <p class="text-muted small">Cập nhật thông tin cá nhân và thay đổi mật khẩu tài khoản của bạn</p>
     </div>
 
     <!-- Khung thông báo lỗi / thành công động chung -->

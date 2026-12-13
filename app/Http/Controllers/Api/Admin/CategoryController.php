@@ -4,12 +4,12 @@ namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Category;
+use App\Services\CloudinaryService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
 class CategoryController extends Controller
 {
-    // 1. Admin lấy toàn bộ danh mục (cả active và ẩn)
     public function index()
     {
         $categories = Category::orderBy('created_at', 'desc')->get();
@@ -19,8 +19,7 @@ class CategoryController extends Controller
         ], 200);
     }
 
-    // 2. Thêm mới danh mục
-    public function store(Request $request)
+    public function store(Request $request, CloudinaryService $cloudinary)
     {
         $validated = $request->validate([
             'name' => 'required|string|max:100|unique:categories,name',
@@ -36,18 +35,15 @@ class CategoryController extends Controller
             'image.max' => 'Kích thước ảnh tối đa là 2MB.'
         ]);
 
-        $imagePath = null;
-
-        //lưu vào categories -> storage/app/public/categories
+        $imageUrl = null;
         if ($request->hasFile('image')) {
-            $imagePath = $request->file('image')->store('categories', 'public');
-            // Kết quả trả về $imagePath sẽ có dạng: "categories/xxxxxx.jpg" 
+            $imageUrl = $cloudinary->uploadImage($request->file('image'), 'baflorist/categories');
         }
 
         $category = Category::create([
             'name' => $validated['name'],
             'description' => $validated['description'] ?? null,
-            'image' => $imagePath,
+            'image' => $imageUrl,
             'is_active' => $request->input('is_active', true),
         ]);
 
@@ -58,7 +54,6 @@ class CategoryController extends Controller
         ], 201);
     }
 
-    // 3. Xem chi tiết
     public function show($id)
     {
         $category = Category::with('products')->find($id);
@@ -75,8 +70,7 @@ class CategoryController extends Controller
         ], 200);
     }
 
-    // 4. Cập nhật danh mục
-    public function update(Request $request, $id)
+    public function update(Request $request, $id, CloudinaryService $cloudinary)
     {
         $category = Category::find($id);
         if (!$category) {
@@ -106,13 +100,11 @@ class CategoryController extends Controller
         }
 
         if ($request->hasFile('image')) {
-            // Xóa file ảnh cũ trong storage nếu tồn tại
-            if ($category->image && Storage::disk('public')->exists($category->image)) {
+            if ($category->image && !preg_match('/^https?:\/\//i', $category->image) && Storage::disk('public')->exists($category->image)) {
                 Storage::disk('public')->delete($category->image);
             }
 
-            // Lưu ảnh mới 
-            $updateData['image'] = $request->file('image')->store('categories', 'public');
+            $updateData['image'] = $cloudinary->uploadImage($request->file('image'), 'baflorist/categories');
         }
 
         $category->update($updateData);
@@ -124,7 +116,6 @@ class CategoryController extends Controller
         ], 200);
     }
 
-    // 5. Xóa danh mục
     public function destroy($id)
     {
         $category = Category::find($id);
@@ -142,8 +133,7 @@ class CategoryController extends Controller
             ], 400);
         }
 
-        // Xóa file ảnh vật lý trong storage nếu có
-        if ($category->image && Storage::disk('public')->exists($category->image)) {
+        if ($category->image && !preg_match('/^https?:\/\//i', $category->image) && Storage::disk('public')->exists($category->image)) {
             Storage::disk('public')->delete($category->image);
         }
 

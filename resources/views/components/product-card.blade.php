@@ -1,46 +1,75 @@
 @props(['product'])
 
-<div class="product-item h-100 d-flex flex-column text-start bg-transparent border-0 p-0">
-    <!-- Khung ảnh sản phẩm vuông & khuyến mãi  -->
-    <a href="{{ route('products.show', $product->id ?? 1) }}" class="product-img-wrapper overflow-hidden d-block mb-2 position-relative rounded-4 bg-light aspect-square">
-        
-        @php
-            $hasDiscount = isset($product->original_price) && $product->original_price > ($product->price ?? 0);
-            if (!$hasDiscount && isset($product->old_price) && $product->old_price > ($product->price ?? 0)) {
-                $hasDiscount = true;
-                $product->original_price = $product->old_price;
-            }
-            $discountPercent = $hasDiscount ? round((($product->original_price - $product->price) / $product->original_price) * 100) : 0;
-        @endphp
+@php
+    $stockQty = isset($product->stock_quantity) ? (int) $product->stock_quantity : null;
+    $isOutOfStock = ($stockQty !== null && $stockQty <= 0) ||
+                    (isset($product->status) && $product->status === 'out_of_stock');
 
-        <!-- Hiển thị giảm giá nếu có khuyến mãi -->
-        @if($hasDiscount)
+    $regularPrice = (float) ($product->price ?? 0);
+    $hasDiscount = $product->has_discount;
+    $displayPrice = $product->effective_price;
+    $displayOriginalPrice = $hasDiscount ? $regularPrice : null;
+    $discountPercent = $hasDiscount
+        ? (int) round((($regularPrice - $displayPrice) / $regularPrice) * 100)
+        : 0;
+
+    $rawImg = $product->image ?? $product->image_path ?? null;
+    $fallbackImg = 'https://images.unsplash.com/photo-1561181286-d3fee7d55364?q=80&w=800';
+
+    if (!$rawImg) {
+        $imgSrc = $fallbackImg;
+    } elseif (preg_match('/^https?:\/\//i', $rawImg)) {
+        $imgSrc = $rawImg;
+    } elseif (str_starts_with($rawImg, 'storage/')) {
+        $imgSrc = asset($rawImg);
+    } elseif (str_starts_with($rawImg, 'images/')) {
+        $imgSrc = asset('storage/' . $rawImg);
+    } else {
+        $imgSrc = asset('storage/images/' . $rawImg);
+    }
+@endphp
+
+<div class="product-item h-100 d-flex flex-column text-start bg-transparent border-0 p-0 position-relative">
+    <!-- Khung ảnh sản phẩm vuông & khuyến mãi -->
+    <a href="/products/{{ $product->id ?? 1 }}" class="product-img-wrapper overflow-hidden d-block mb-2 position-relative rounded-4 bg-light aspect-square {{ $isOutOfStock ? 'opacity-50' : '' }}">
+
+        <!-- Hiển thị giảm giá nếu có khuyến mãi (nếu còn hàng) -->
+        @if($hasDiscount && !$isOutOfStock)
             <span class="position-absolute top-0 start-0 m-2 badge rounded-pill px-2 py-1 fw-bold shadow-sm" style="background-color: var(--burgundy-primary); color: #fff; font-size: 0.68rem; z-index: 2;">
                 -{{ $discountPercent }}%
             </span>
         @endif
 
-        <img src="{{ isset($product->image_path) ? (filter_var($product->image_path, FILTER_VALIDATE_URL) ? $product->image_path : asset('storage/' . $product->image_path)) : 'https://images.unsplash.com/photo-1561181286-d3fee7d55364?q=80&w=800' }}" 
-             class="product-img-zoom w-100 h-100 object-fit-cover rounded-4" 
-             alt="{{ $product->name ?? 'Bó hoa tươi' }}" 
-             onerror="this.src='https://images.unsplash.com/photo-1561181286-d3fee7d55364?q=80&w=800'">
+        <!-- NHÃN HẾT HÀNG -->
+        @if($isOutOfStock)
+            <div class="position-absolute top-50 start-50 translate-middle w-100 text-center" style="z-index: 3;">
+                <span class="badge bg-danger text-white px-3.5 py-2 fw-bolder text-uppercase shadow-lg" style="font-size: 0.8rem; letter-spacing: 0.8px; opacity: 1; background-color: #dc3545 !important;">
+                    Hết hàng
+                </span>
+            </div>
+        @endif
+
+        <img src="{{ $imgSrc }}"
+             class="product-img-zoom w-100 h-100 object-fit-cover rounded-4 {{ $isOutOfStock ? 'filter-grayscale' : '' }}"
+             alt="{{ $product->name ?? 'Bó hoa tươi' }}"
+             onerror="this.src='{{ $fallbackImg }}'">
     </a>
 
-    <!-- Tên -->
+    <!-- Tên sản phẩm -->
     <h6 class="mb-1 fw-normal">
-        <a href="{{ route('products.show', $product->id ?? 1) }}" class="text-decoration-none text-dark transition-all product-link-hover line-clamp-2" style="font-family: var(--font-body) !important; font-size: 0.88rem; line-height: 1.4;">
+        <a href="/products/{{ $product->id ?? 1 }}" class="text-decoration-none text-dark transition-all product-link-hover line-clamp-2 {{ $isOutOfStock ? 'text-muted' : '' }}" style="font-family: var(--font-body) !important; font-size: 0.88rem; line-height: 1.4;">
             {{ $product->name ?? 'Ohara Pastel Viences' }}
         </a>
     </h6>
 
     <!-- Cụm giá tiền -->
     <div class="d-flex align-items-baseline gap-2 mt-auto pt-1">
-        <span class="fw-bold price-number text-primary-custom" style="font-size: 0.9rem; letter-spacing: -0.2px;">
-            {{ number_format($product->price ?? 950000, 0, ',', '.') }}đ
+        <span class="fw-bold price-number {{ $isOutOfStock ? 'text-muted' : 'text-primary-custom' }}" style="font-size: 0.9rem; letter-spacing: -0.2px;">
+            {{ number_format($displayPrice > 0 ? $displayPrice : 950000, 0, ',', '.') }}đ
         </span>
-        @if($hasDiscount)
+        @if($hasDiscount && !$isOutOfStock && $displayOriginalPrice)
             <span class="text-muted text-decoration-line-through price-number" style="font-size: 0.78rem; opacity: 0.7;">
-                {{ number_format($product->original_price, 0, ',', '.') }}đ
+                {{ number_format($displayOriginalPrice, 0, ',', '.') }}đ
             </span>
         @endif
     </div>

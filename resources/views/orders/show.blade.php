@@ -1,26 +1,30 @@
 @extends('layouts.app')
 
-@section('title', 'Chi Tiết Đơn Hàng #' . ($order->code ?? 'BAF-20261018') . ' - BAFlorist')
+@section('title', 'Chi Tiết Đơn Hàng - BAFlorist')
 
 @section('content')
 @php
-    // Dữ liệu mẫu giả lập phục vụ giao diện Frontend tĩnh (chống lỗi Undefined variable)
+    // Phòng thủ chống lỗi Undefined variable $order khi load trang bằng JS
     $order = $order ?? (object)[
-        'code' => 'BAF-20261018-001',
-        'status' => 'shipping',
+        'id' => 1,
+        'code' => 'BAF-2026',
         'created_at' => now(),
-        'total_price' => 7900000,
-        'recipient_name' => 'Nguyễn Thị Bảo Anh',
-        'recipient_phone' => '0901234567',
-        'shipping_address' => '180 Cao Lỗ, Phường 4, Quận 8, TP.HCM',
-        'card_message' => 'Chúc mừng sinh nhật',
-        'items' => []
+        'status' => 'shipping',
+        'total_price' => 0,
+        'orderItems' => [],
+        'recipient_name' => 'Đang tải...',
+        'recipient_phone' => '',
+        'shipping_address' => '',
+        'card_message' => ''
     ];
-    $status = $order->status ?? 'shipping';
+
+    $orderItems = $order->orderItems ?? $order->items ?? [];
+    $status = $order->status ?? $order->order_status ?? 'shipping';
+    $orderCode = $order->code ?? $order->order_code ?? 'BAF-2026';
 @endphp
 
-<div class="container py-5" style="max-width: 820px;">
-    
+<div class="container py-5" style="max-width: 820px;" id="orderDetailWrapper">
+
     <div class="text-center mb-5">
         <h2 class="fw-bold mb-2 text-primary-custom" style="font-family: var(--font-heading);">
             Chi Tiết Đơn Hàng
@@ -28,134 +32,76 @@
         <p class="text-muted small mb-0">Quản lý và theo dõi trạng thái các đơn hoa đã đặt</p>
     </div>
 
-    <div class="glass-blur-card p-4 mb-4 shadow-sm rounded-4">
+    <!-- Khung mã đơn -->
+    <div class="glass-blur-card p-4 mb-4 shadow-sm rounded-4 bg-white border">
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
             <div>
-                <h4 class="fw-bold mb-1 text-primary-custom price-number" style="font-family: var(--font-heading);">
-                    #{{ $order->code ?? 'BAF-20261018-001' }}
+                <h4 class="fw-bold mb-1 text-primary-custom price-number" style="font-family: var(--font-heading);" id="headerOrderCode">
+                    #{{ $orderCode }}
                 </h4>
-                <small class="text-muted"><i class="fa-regular fa-calendar me-1"></i> Ngày đặt: <span class="fw-medium text-dark">{{ optional($order->created_at)->format('d/m/Y H:i') ?? '19/10/2026 12:00' }}</span></small>
-            </div>
-            <div>
-                @if($status === 'pending')
-                    <form action="#" method="POST" onsubmit="return confirm('Bạn có chắc chắn muốn hủy đơn hàng này?');">
-                        @csrf
-                        <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-4 py-2 fw-semibold">
-                            Hủy đơn hàng
-                        </button>
-                    </form>
-                @else
-                    <a href="{{ route('cart.index') }}" class="btn btn-primary-custom btn-sm rounded-pill px-4 py-2 fw-semibold shadow-sm text-nowrap">
-                        Mua lại đơn này
-                    </a>
-                @endif
+                <small class="text-muted">
+                    <i class="fa-regular fa-calendar me-1"></i> Ngày đặt:
+                    <span class="fw-medium text-dark" id="headerOrderDate">
+                        {{ optional($order->created_at)->format('d/m/Y H:i') ?? 'Đang tải...' }}
+                    </span>
+                </small>
             </div>
         </div>
     </div>
 
     <!-- 1. Tiến Độ Đơn Hàng -->
-    @php
-        $statuses = [
-            'pending' => 'Chờ xác nhận',
-            'processing' => 'Đang cắm hoa',
-            'shipping' => 'Đang giao hàng',
-            'completed' => 'Đã giao',
-        ];
-        $statusOrder = ['pending' => 1, 'processing' => 2, 'shipping' => 3, 'completed' => 4];
-        $currentStep = $statusOrder[$status] ?? 3;
-    @endphp
-
-    <div class="glass-blur-card p-4 mb-4 shadow-sm rounded-4">
+    <div class="glass-blur-card p-4 mb-4 shadow-sm rounded-4 bg-white border">
         <h6 class="fw-bold mb-4 text-uppercase tracking-wider small text-secondary" style="letter-spacing: 0.05em;">
             Tiến độ vận chuyển
         </h6>
-        
-        <div class="row text-center position-relative g-2 mb-4">
-            @foreach($statuses as $key => $label)
-                @php
-                    $stepNum = $statusOrder[$key];
-                    $isPassed = $stepNum <= $currentStep;
-                    $isCurrent = $stepNum === $currentStep;
-                @endphp
-                <div class="col-3">
-                    <div class="d-flex flex-column align-items-center">
-                        <div class="rounded-circle d-flex align-items-center justify-content-center shadow-sm mb-2"
-                             style="width: 38px; height: 38px; font-size: 0.9rem; font-weight: 600;
-                                    background-color: {{ $isPassed ? 'var(--burgundy-primary)' : '#f0ece6' }}; 
-                                    color: {{ $isPassed ? '#ffffff' : '#8c827a' }};">
-                            {{ $stepNum }}
-                        </div>
-                        <span class="small fw-bold {{ $isCurrent ? 'text-dark' : 'text-muted' }}" style="{{ $isCurrent ? 'color: var(--burgundy-primary) !important;' : '' }}">
-                            {{ $label }}
-                        </span>
-                    </div>
+
+        <div class="row text-center position-relative g-2 mb-4" id="progressStepsContainer">
+            <div class="col-3">
+                <div class="d-flex flex-column align-items-center">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center shadow-sm mb-2 bg-secondary-subtle text-muted" style="width: 38px; height: 38px; font-size: 0.9rem; font-weight: 600;">1</div>
+                    <span class="small fw-bold text-muted">Chờ xác nhận</span>
                 </div>
-            @endforeach
+            </div>
+            <div class="col-3">
+                <div class="d-flex flex-column align-items-center">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center shadow-sm mb-2 bg-secondary-subtle text-muted" style="width: 38px; height: 38px; font-size: 0.9rem; font-weight: 600;">2</div>
+                    <span class="small fw-bold text-muted">Đang cắm hoa</span>
+                </div>
+            </div>
+            <div class="col-3">
+                <div class="d-flex flex-column align-items-center">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center shadow-sm mb-2 bg-secondary-subtle text-muted" style="width: 38px; height: 38px; font-size: 0.9rem; font-weight: 600;">3</div>
+                    <span class="small fw-bold text-muted">Đang giao hàng</span>
+                </div>
+            </div>
+            <div class="col-3">
+                <div class="d-flex flex-column align-items-center">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center shadow-sm mb-2 bg-secondary-subtle text-muted" style="width: 38px; height: 38px; font-size: 0.9rem; font-weight: 600;">4</div>
+                    <span class="small fw-bold text-muted">Đã giao</span>
+                </div>
+            </div>
         </div>
 
-        <!-- shipper khi -->
-        @if($status === 'shipping')
-            <div class="p-3 rounded-3 border border-warning-subtle bg-light d-flex align-items-center justify-content-between flex-wrap gap-3">
-                <div>
-                    <span class="small text-muted d-block">Shipper phụ trách giao hoa:</span>
-                    <strong class="text-dark small">Anh Minh (SĐT: 0909 123 456)</strong>
-                </div>
-                <a href="tel:0909123456" class="btn btn-sm btn-outline-dark rounded-pill px-3 fw-semibold">
-                    Gọi Shipper
-                </a>
-            </div>
-        @elseif($status === 'completed')
-            <div class="p-3 rounded-3 border border-success-subtle bg-success-subtle text-success small text-center fw-semibold">
-                Đơn hàng đã được giao thành công vào lúc 15:15 - 19/10/2026. Cảm ơn quý khách!
-            </div>
-        @endif
+        <div id="shipperInfoBox"></div>
     </div>
 
     <!-- Danh Sách Sản Phẩm & Thanh Toán -->
-    <div class="glass-blur-card p-4 mb-4 shadow-sm rounded-4">
+    <div class="glass-blur-card p-4 mb-4 shadow-sm rounded-4 bg-white border">
         <h6 class="fw-bold mb-3 text-uppercase tracking-wider small text-secondary" style="letter-spacing: 0.05em;">
             Sản phẩm trong đơn
         </h6>
 
-        @if(isset($order->items) && count($order->items) > 0)
-            @foreach($order->items as $item)
-                <div class="d-flex align-items-center justify-content-between py-2 border-bottom border-light">
-                    <div class="d-flex align-items-center gap-3">
-                        <img src="{{ isset($item->product->image_path) ? asset('storage/' . $item->product->image_path) : 'https://images.unsplash.com/photo-1526047932273-341f2a7631f9?q=80&w=200' }}" 
-                             class="rounded-3 object-fit-cover shadow-sm border" 
-                             width="55" height="55" alt="Hoa">
-                        <div>
-                            <h6 class="fw-bold text-dark mb-1 small">{{ $item->product->name ?? 'Hộp mica hoa hồng hồng Pink Letter' }}</h6>
-                            <small class="text-muted">SL: x{{ $item->quantity ?? 1 }} &bull; Đơn giá: {{ number_format($item->price ?? 7900000, 0, ',', '.') }} đ</small>
-                        </div>
-                    </div>
-                    <span class="fw-bold text-dark price-number" style="font-size: 0.95rem;">
-                        {{ number_format(($item->price ?? 7900000) * ($item->quantity ?? 1), 0, ',', '.') }} đ
-                    </span>
-                </div>
-            @endforeach
-        @else
-
-
-        <div class="d-flex align-items-center justify-content-between py-2 border-bottom border-light">
-                <div class="d-flex align-items-center gap-3">
-                    <img src="https://images.unsplash.com/photo-1526047932273-341f2a7631f9?q=80&w=200" 
-                         class="rounded-3 object-fit-cover shadow-sm border" 
-                         width="55" height="55" alt="Hoa">
-                    <div>
-                        <h6 class="fw-bold text-dark mb-1 small">Hộp mica hoa hồng hồng Pink Letter</h6>
-                        <small class="text-muted">Số lượng: x1 <br> Đơn giá: 7.900.000 đ</small>
-                    </div>
-                </div>
-                <span class="fw-bold text-dark price-number" style="font-size: 0.95rem;">7.900.000 đ</span>
+        <div id="orderItemsContainer">
+            <div class="text-center py-3 text-muted small">
+                <i class="fa-solid fa-spinner fa-spin me-2"></i> Đang tải thông tin sản phẩm...
             </div>
-        @endif
+        </div>
 
-        <!--thanh toán -->
-        <div class="pt-3 mt-2">
+        <!-- Thanh toán -->
+        <div class="pt-3 mt-2 border-top">
             <div class="d-flex justify-content-between small text-muted mb-2">
                 <span>Tạm tính:</span>
-                <span class="price-number text-dark">{{ number_format($order->total_price ?? 7900000, 0, ',', '.') }} đ</span>
+                <span class="price-number text-dark" id="subtotalPrice">0 đ</span>
             </div>
             <div class="d-flex justify-content-between small text-muted mb-2">
                 <span>Phí vận chuyển:</span>
@@ -164,46 +110,199 @@
             <hr class="opacity-25 my-2">
             <div class="d-flex justify-content-between align-items-center">
                 <span class="fw-bold text-dark">Tổng thanh toán:</span>
-                <span class="price-number fs-5 fw-bold text-primary-custom">{{ number_format($order->total_price ?? 7900000, 0, ',', '.') }} đ</span>
+                <span class="price-number fs-5 fw-bold text-primary-custom" id="grandTotalPrice">0 đ</span>
             </div>
         </div>
     </div>
 
-   <!-- Thông Tin Giao Nhận & Thiệp -->
+    <!-- Thông Tin Giao Nhận & Thiệp -->
     <div class="row g-4 align-items-stretch">
         <div class="col-md-6">
-            <div class="glass-blur-card p-4 h-100 shadow-sm rounded-4 d-flex flex-column justify-content-between">
+            <div class="glass-blur-card p-4 h-100 shadow-sm rounded-4 bg-white border d-flex flex-column justify-content-between">
                 <h6 class="fw-bold mb-3 text-uppercase tracking-wider text-dark" style="font-size: 0.85rem; letter-spacing: 0.05em;">
                     Giao nhận hoa
                 </h6>
                 <div class="d-flex flex-column gap-2 small text-secondary">
                     <div>
                         <span class="text-muted">Người nhận:</span>
-                        <strong class="d-block text-dark">{{ $order->recipient_name ?? 'Nguyễn Thị Bảo Anh' }}</strong>
+                        <strong class="d-block text-dark" id="recipientName">Đang tải...</strong>
                     </div>
                     <div>
                         <span class="text-muted">Điện thoại:</span>
-                        <strong class="d-block text-dark">{{ $order->recipient_phone ?? '0901234567' }}</strong>
+                        <strong class="d-block text-dark" id="recipientPhone">Đang tải...</strong>
                     </div>
                     <div>
                         <span class="text-muted">Địa chỉ:</span>
-                        <strong class="d-block text-dark">{{ $order->shipping_address ?? '180 Cao Lỗ, Phường 4, Quận 8, TP.HCM' }}</strong>
+                        <strong class="d-block text-dark" id="shippingAddress">Đang tải...</strong>
                     </div>
                 </div>
             </div>
         </div>
 
         <div class="col-md-6">
-            <div class="glass-blur-card p-4 h-100 shadow-sm rounded-4 d-flex flex-column justify-content-between">
+            <div class="glass-blur-card p-4 h-100 shadow-sm rounded-4 bg-white border d-flex flex-column justify-content-between">
                 <h6 class="fw-bold mb-3 text-uppercase tracking-wider text-dark" style="font-size: 0.85rem; letter-spacing: 0.05em;">
                     Nội dung thiệp
                 </h6>
-                <div class="p-3 rounded-3 bg-light border fst-italic text-dark small" style="border-style: dashed !important; border-color: rgba(123, 17, 19, 0.15) !important;">
-                    "{{ $order->card_message ?? 'Chúc mừng sinh nhật em yêu! Chúc em luôn rạng rỡ và hạnh phúc.' }}"
+                <div class="p-3 rounded-3 bg-light border fst-italic text-dark small" style="border-style: dashed !important; border-color: rgba(123, 17, 19, 0.15) !important;" id="cardMessage">
+                    "Không có lời chúc kèm theo."
                 </div>
-            </div> 
+            </div>
         </div>
     </div>
 
 </div>
+
+@push('scripts')
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+    const token = localStorage.getItem('auth_token') || '';
+
+    // Lấy ID đơn hàng từ URL (ví dụ: /orders/12 -> lấy số 12)
+    const pathSegments = window.location.pathname.split('/');
+    const orderId = pathSegments[pathSegments.length - 1];
+
+    function forceLogoutAndRedirect(message = '') {
+        try {
+            localStorage.removeItem('auth_token');
+            localStorage.removeItem('token');
+            localStorage.removeItem('user_info');
+            localStorage.removeItem('user');
+            sessionStorage.removeItem('user');
+        } catch (storageErr) {
+            console.error('Lỗi khi xóa storage:', storageErr);
+        }
+
+        try {
+            if (typeof window.syncNavbarAuthUI === 'function') {
+                window.syncNavbarAuthUI();
+            }
+        } catch (uiErr) {
+            console.error('Lỗi khi đồng bộ Navbar:', uiErr);
+        }
+
+        if (message) {
+            alert(message);
+        }
+        window.location.replace('/login');
+    }
+
+    if (!token) {
+        forceLogoutAndRedirect('Vui lòng đăng nhập để xem chi tiết đơn hàng.');
+        return;
+    }
+
+    try {
+        // Sử dụng apiService toàn cục để gọi lấy chi tiết đơn hàng
+        const response = await window.apiService.getOrderDetail(orderId);
+
+        if (response.ok && response.data && response.data.success) {
+            const order = response.data.data;
+
+            // 1. Cập nhật mã đơn & ngày tháng
+            document.getElementById('headerOrderCode').textContent = '#' + (order.order_code || 'BAF-' + order.id);
+            document.getElementById('headerOrderDate').textContent = new Date(order.created_at).toLocaleString('vi-VN');
+
+            // 2. Cập nhật thông tin giao nhận & thiệp
+            document.getElementById('recipientName').textContent = order.recipient_name || order.name || 'Khách hàng';
+            document.getElementById('recipientPhone').textContent = order.recipient_phone || order.phone || '';
+            document.getElementById('shippingAddress').textContent = order.shipping_address || order.address || '';
+            if (order.card_message || order.note) {
+                document.getElementById('cardMessage').textContent = `"${order.card_message || order.note}"`;
+            }
+
+            // 3. Cập nhật tiến độ vận chuyển (Active các bước tương ứng)
+            const orderStatus = order.order_status || order.status || 'pending';
+            const statusMap = { 'pending': 1, 'processing': 2, 'shipping': 3, 'completed': 4, 'delivered': 4, 'success': 4 };
+            const currentStep = statusMap[orderStatus] || 1;
+
+            const stepCircles = document.querySelectorAll('#progressStepsContainer .rounded-circle');
+            const stepTexts = document.querySelectorAll('#progressStepsContainer .small.fw-bold');
+
+            stepCircles.forEach((circle, index) => {
+                const stepNum = index + 1;
+                if (stepNum <= currentStep) {
+                    circle.style.backgroundColor = 'var(--burgundy-primary, #7b1113)';
+                    circle.style.color = '#ffffff';
+                    circle.classList.remove('bg-secondary-subtle', 'text-muted');
+                } else {
+                    circle.style.backgroundColor = '#f0ece6';
+                    circle.style.color = '#8c827a';
+                }
+            });
+
+            stepTexts.forEach((text, index) => {
+                const stepNum = index + 1;
+                if (stepNum === currentStep) {
+                    text.classList.remove('text-muted');
+                    text.style.color = 'var(--burgundy-primary, #7b1113)';
+                } else if (stepNum < currentStep) {
+                    text.classList.remove('text-muted');
+                    text.classList.add('text-dark');
+                }
+            });
+
+            // 4. Cập nhật sản phẩm & tổng tiền (Xử lý chuẩn hóa ảnh giống trang danh sách)
+            const itemsContainer = document.getElementById('orderItemsContainer');
+            let itemsHtml = '';
+            let items = order.order_items || order.items || [];
+
+            if (items.length > 0) {
+                items.forEach(item => {
+                    const product = item.product || {};
+                    const pName = product.name || item.name || 'Sản phẩm hoa tươi';
+                    const pPrice = Number(item.price || 0);
+                    const pQty = Number(item.quantity || 1);
+
+                    // Làm sạch và chuẩn hóa đường dẫn ảnh chống lỗi 403 / 404
+                    let rawImg = item.image || product.image || product.image_path || '';
+                    let pImg = 'https://images.unsplash.com/photo-1561181286-d3fee7d55364?q=80&w=150';
+
+                    if (rawImg) {
+                        if (rawImg.startsWith('http://') || rawImg.startsWith('https://')) {
+                            pImg = rawImg;
+                        } else {
+                            let cleanPath = rawImg.replace(/^\/+/, '').replace(/^storage\//, '');
+                            if (!cleanPath.includes('/') && !cleanPath.startsWith('images/') && !cleanPath.startsWith('products/')) {
+                                cleanPath = 'images/' + cleanPath;
+                            }
+                            pImg = `/storage/${cleanPath}`;
+                        }
+                    }
+
+                    itemsHtml += `
+                        <div class="d-flex align-items-center justify-content-between py-2 border-bottom border-light">
+                            <div class="d-flex align-items-center gap-3">
+                                <img src="${pImg}" class="rounded-3 object-fit-cover shadow-sm border" width="55" height="55" alt="${pName}" onerror="this.src='https://images.unsplash.com/photo-1561181286-d3fee7d55364?q=80&w=150'">
+                                <div>
+                                    <h6 class="fw-bold text-dark mb-1 small">${pName}</h6>
+                                    <small class="text-muted">SL: x${pQty} • Đơn giá: ${pPrice.toLocaleString('vi-VN')} đ</small>
+                                </div>
+                            </div>
+                            <span class="fw-bold text-dark price-number" style="font-size: 0.95rem;">
+                                ${(pPrice * pQty).toLocaleString('vi-VN')} đ
+                            </span>
+                        </div>
+                    `;
+                });
+            } else {
+                itemsHtml = `<div class="text-center py-3 text-muted small">Không có sản phẩm trong đơn hàng này.</div>`;
+            }
+            itemsContainer.innerHTML = itemsHtml;
+
+            const totalPriceNum = Number(order.total_price || 0).toLocaleString('vi-VN') + ' đ';
+            document.getElementById('subtotalPrice').textContent = totalPriceNum;
+            document.getElementById('grandTotalPrice').textContent = totalPriceNum;
+
+        } else {
+            alert(response.data?.message || 'Không tìm thấy thông tin đơn hàng.');
+            window.location.href = '/orders';
+        }
+    } catch (err) {
+        console.error(err);
+        forceLogoutAndRedirect('Phiên đăng nhập hết hạn hoặc bạn không có quyền xem đơn hàng này.');
+    }
+});
+</script>
+@endpush
 @endsection

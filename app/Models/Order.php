@@ -1,21 +1,47 @@
 <?php
-//Đơn hàng thuộc về một user, có nhiều chi tiết đơn hàng và lịch sử thanh toán cọc
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
 class Order extends Model
-{public function user()
 {
-    return $this->belongsTo(User::class, 'user_id');
-}
+    protected $table = 'orders';
 
-public function orderItems()
-{
-    return $this->hasMany(OrderItem::class, 'order_id');
-}
+    // Bổ sung đầy đủ các cột để cho phép gán dữ liệu qua Controller
+    protected $fillable = [
+        'order_code',
+        'user_id',
+        'name',
+        'phone',
+        'address',
+        'note',
+        'delivery_time',
+        'delivery_type',
+        'payment_status',
+        'total_price',
+        'order_status',
+        'sender_name',
+        'sender_phone',
+        'recipient_name',
+        'recipient_phone',
+        'email',
+        'shipping_fee',
+        'card_message',
+    ];
 
-public function payments()
-{
-    return $this->hasMany(Payment::class, 'order_id');
-}}
+    public function user()
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+
+    public function orderItems()
+    {
+        return $this->hasMany(OrderItem::class, 'order_id');
+    }
+
+    public function payments()
+    {
+        return $this->hasMany(Payment::class, 'order_id');
+    }
+}

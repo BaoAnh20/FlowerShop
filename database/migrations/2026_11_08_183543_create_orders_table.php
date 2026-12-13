@@ -11,6 +11,8 @@ return new class extends Migration {
                 $table->id();
                 $table->string('order_code', 30)->unique();
                 $table->foreignId('user_id')->nullable()->constrained('users')->onDelete('set null');
+                
+                // Thông tin cơ bản (Mặc định lưu thông tin người nhận để tương thích hiển thị cũ)
                 $table->string('name', 100);
                 $table->string('phone', 15);
                 $table->string('address', 500);
@@ -20,6 +22,16 @@ return new class extends Migration {
                 $table->string('payment_status', 30)->default('unpaid');
                 $table->decimal('total_price', 12, 0);
                 $table->string('order_status', 30)->default('pending');
+
+                // BỔ SUNG 
+                $table->string('sender_name', 100)->nullable();
+                $table->string('sender_phone', 15)->nullable();
+                $table->string('recipient_name', 100)->nullable();
+                $table->string('recipient_phone', 15)->nullable();
+                $table->string('email', 100)->nullable();
+                $table->decimal('shipping_fee', 12, 0)->default(0);
+                $table->text('card_message')->nullable();
+
                 $table->timestamps();
             });
         }

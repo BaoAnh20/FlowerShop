@@ -21,6 +21,18 @@ Laravel is a web application framework with expressive, elegant syntax. We belie
 
 Laravel is accessible, powerful, and provides tools required for large, robust applications.
 
+## Payment expiry
+
+Set `SEPAY_WEBHOOK_API_KEY` before enabling payment webhooks. If
+`BAFLORIST_ACCOUNT_NO` is configured, webhook events must include that account
+number. Configure the Laravel scheduler to run every minute so unpaid orders
+expire and reserved stock is restored even when customers leave the payment
+page:
+
+```cron
+* * * * * cd /path/to/your/app && php artisan schedule:run >> /dev/null 2>&1
+```
+
 ## Learning Laravel
 
 Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.

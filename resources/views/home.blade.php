@@ -5,7 +5,7 @@
 @section('content')
 <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap');
-    
+
     .ba-hero-section {
         --fs: min(15vh, 10vw);
         position: relative;
@@ -127,49 +127,51 @@
         </div>
     </div>
 
-    <!-- Danh mục  -->
-<div class="mb-5 py-2 px-md-2" id="categories">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h3 class="fw-bold mb-0 text-primary-custom" style="font-size: 1.75rem;">Hoa cho mọi dịp</h3>
-        <a href="{{ route('products.index') }}" class="text-decoration-none fw-semibold small text-primary-custom">Xem thêm <i class="fa-solid fa-arrow-right ms-1"></i></a>
-    </div>
-    <div class="row g-3 g-md-4 text-center">
-        @if(isset($categories) && count($categories) > 0)
-            @foreach($categories as $category)
-                <div class="col-3 col-md-3 col-lg flex-grow-1">
-<a href="/products?category_id={{ $category->id }}" class="text-decoration-none group-item d-block">                        <div class="rounded-circle overflow-hidden shadow-sm mx-auto mb-2 border border-2 bg-light d-flex align-items-center justify-content-center" style="width: 85px; height: 85px; border-color: rgba(123, 17, 19, 0.2) !important;">
-                            @if(!empty($category->image))
-                                @php
-                                    $imgCat = $category->image;
-                                    if (!Str::startsWith($imgCat, ['http://', 'https://'])) {
-                                        if (!Str::startsWith($imgCat, 'storage/') && !Str::startsWith($imgCat, 'images/')) {
-                                            $imgCat = asset('storage/' . $imgCat);
-                                        } else {
-                                            $imgCat = asset($imgCat);
+    <!-- Danh mục -->
+    <div class="mb-5 py-2 px-md-2" id="categories">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h3 class="fw-bold mb-0 text-primary-custom" style="font-size: 1.75rem;">Hoa cho mọi dịp</h3>
+            <a href="{{ route('products.index') }}" class="text-decoration-none fw-semibold small text-primary-custom">Xem thêm <i class="fa-solid fa-arrow-right ms-1"></i></a>
+        </div>
+        <div class="row g-3 g-md-4 text-center">
+            @if(isset($categories) && count($categories) > 0)
+                @foreach($categories as $category)
+                    <div class="col-3 col-md-3 col-lg flex-grow-1">
+                        <a href="/products?category_id={{ $category->id }}" class="text-decoration-none group-item d-block">
+                            <div class="rounded-circle overflow-hidden shadow-sm mx-auto mb-2 border border-2 bg-light d-flex align-items-center justify-content-center" style="width: 85px; height: 85px; border-color: rgba(123, 17, 19, 0.2) !important;">
+                                @if(!empty($category->image))
+                                    @php
+                                        $imgCat = $category->image;
+                                        if (!Str::startsWith($imgCat, ['http://', 'https://'])) {
+                                            if (!Str::startsWith($imgCat, 'storage/') && !Str::startsWith($imgCat, 'images/')) {
+                                                $imgCat = asset('storage/' . $imgCat);
+                                            } else {
+                                                $imgCat = asset($imgCat);
+                                            }
                                         }
-                                    }
-                                @endphp
-                                <img src="{{ $imgCat }}" class="w-100 h-100 object-fit-cover transition-scale" alt="{{ $category->name }}" onerror="this.src='https://images.unsplash.com/photo-1518709268805-4e9042af9f23?q=80&w=300'">
-                            @else
-                                <img src="https://images.unsplash.com/photo-1518709268805-4e9042af9f23?q=80&w=300" class="w-100 h-100 object-fit-cover transition-scale" alt="{{ $category->name }}">
-                            @endif
-                        </div>
-                        <span class="fw-semibold small d-block text-dark text-truncate px-1">{{ $category->name }}</span>
-                    </a>
-                </div>
-            @endforeach
-        @else
-            <div class="col-12 text-center text-muted py-3 small">Chưa có danh mục hoa nào trong cơ sở dữ liệu.</div>
-        @endif
+                                    @endphp
+                                    <img src="{{ $imgCat }}" class="w-100 h-100 object-fit-cover transition-scale" alt="{{ $category->name }}" onerror="this.src='https://images.unsplash.com/photo-1518709268805-4e9042af9f23?q=80&w=300'">
+                                @else
+                                    <img src="https://images.unsplash.com/photo-1518709268805-4e9042af9f23?q=80&w=300" class="w-100 h-100 object-fit-cover transition-scale" alt="{{ $category->name }}">
+                                @endif
+                            </div>
+                            <span class="fw-semibold small d-block text-dark text-truncate px-1">{{ $category->name }}</span>
+                        </a>
+                    </div>
+                @endforeach
+            @else
+                <div class="col-12 text-center text-muted py-3 small">Chưa có danh mục hoa nào trong cơ sở dữ liệu.</div>
+            @endif
+        </div>
     </div>
-</div>
 
+    <!-- Sản phẩm nổi bật -->
     <div class="mb-5 py-2 px-md-2">
         <div class="d-flex justify-content-between align-items-center mb-4">
             <h3 class="fw-bold mb-0 text-primary-custom" style="font-size: 1.75rem;">Sản phẩm nổi bật</h3>
             <a href="{{ route('products.index') }}" class="text-decoration-none fw-semibold text-primary-custom">Xem tất cả <i class="fa-solid fa-arrow-right ms-1"></i></a>
         </div>
-        <div class="row g-3 g-md-4" id="featuredProductsContainer">
+        <div class="row g-3 g-md-4" id="featuredProductsContainer" data-render-url="{{ route('products.cards') }}">
             <div class="col-12 text-center py-5 text-muted">
                 <i class="fa-solid fa-spinner fa-spin fa-2x mb-2 text-danger"></i>
                 <p class="small mb-0">Đang tải danh sách hoa tươi...</p>
@@ -266,7 +268,6 @@
 
         setTimeout(() => runReveal(), 200);
 
-        // 2.lấy sản phẩm nổi bật
         loadFeaturedProducts();
     });
 
@@ -274,44 +275,11 @@
         const container = document.getElementById('featuredProductsContainer');
         try {
             const result = await window.apiService.getProducts();
-            if (result.ok && result.data.success && result.data.data.data.length > 0) {
-                const products = result.data.data.data.slice(0, 6);
-                let html = '';
-                products.forEach(product => {
-                    let imgSrc = product.image;
-                    if (!imgSrc.startsWith('http')) {
-                        if (!imgSrc.startsWith('storage/') && !imgSrc.startsWith('images/')) {
-                            imgSrc = '/storage/images/' + imgSrc;
-                        } else if (imgSrc.startsWith('images/')) {
-                            imgSrc = '/storage/' + imgSrc;
-                        } else {
-                            imgSrc = '/' + imgSrc;
-                        }
-                    }
-                    html += `
-                        <div class="col-6 col-sm-4 col-md-3 col-lg-2">
-                            <div class="card h-100 border-0 shadow-sm rounded-4 overflow-hidden product-card">
-                                <a href="/product/${product.id}" class="text-decoration-none">
-                                    <div class="position-relative overflow-hidden bg-light" style="aspect-ratio: 1/1;">
-                                        <img src="${imgSrc}" class="w-100 h-100 object-fit-cover" alt="${product.name}" onerror="this.src='https://images.unsplash.com/photo-1561181286-d3fee7d55364?q=80&w=600'">
-                                    </div>
-                                </a>
-                                <div class="card-body p-3 text-center d-flex flex-column justify-content-between">
-                                    <div>
-                                        <a href="/product/${product.id}" class="text-decoration-none text-dark">
-                                            <h6 class="card-title text-truncate small fw-semibold mb-1" title="${product.name}">${product.name}</h6>
-                                        </a>
-                                        <span class="text-muted small d-block mb-1" style="font-size: 0.75rem;">${product.category ? product.category.name : 'Hoa tươi'}</span>
-                                    </div>
-                                    <div class="text-danger fw-bold small">
-                                        ${Number(product.price).toLocaleString('vi-VN')} đ
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    `;
-                });
-                container.innerHTML = html;
+            const rawList = result?.data?.data?.data ?? result?.data?.data ?? [];
+
+            if (result?.ok && Array.isArray(rawList) && rawList.length > 0) {
+                const products = rawList.slice(0, 6);
+                container.innerHTML = await window.renderProductCards(container, products);
             } else {
                 container.innerHTML = '<div class="col-12 text-center text-muted py-4">Chưa có sản phẩm hoa nào được cập nhật trong hệ thống.</div>';
             }

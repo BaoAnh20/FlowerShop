@@ -141,7 +141,25 @@ class CartController extends Controller
     /** 
      * 3. Xóa một sản phẩm khỏi giỏ hàng. 
      */ 
-    public function destroy($id) 
+    // public function destroy($id) 
+    // { 
+    //     $cartItem = Cart::findOrFail($id); 
+
+    //     if (Auth::check()) { 
+    //         if ($cartItem->user_id !== Auth::id()) { abort(403); } 
+    //     } else { 
+    //         if ($cartItem->session_id !== session()->get('cart_session_id')) { abort(403); } 
+    //     } 
+
+    //     $cartItem->delete(); 
+    //     return redirect()->route('cart.index')->with('success', 'Đã xóa sản phẩm khỏi giỏ hàng.'); 
+    // }
+    
+    
+    /** 
+     * 3. Xóa một sản phẩm khỏi giỏ hàng (Hỗ trợ cả AJAX JSON lẫn Form thông thường). 
+     */ 
+    public function destroy(Request $request, $id) 
     { 
         $cartItem = Cart::findOrFail($id); 
 
@@ -152,8 +170,30 @@ class CartController extends Controller
         } 
 
         $cartItem->delete(); 
+
+        // Tính lại tổng số lượng thực tế còn lại trong giỏ hàng
+        $userId = Auth::check() ? Auth::id() : null;
+        $sessionId = session()->get('cart_session_id');
+
+        $totalCountQuery = Cart::query();
+        if ($userId) {
+            $totalCountQuery->where('user_id', $userId);
+        } else {
+            $totalCountQuery->where('session_id', $sessionId);
+        }
+        $cartCount = $totalCountQuery->sum('quantity');
+
+        // Nếu là gọi từ AJAX (popup offcanvas), trả về JSON chuẩn xác
+        if ($request->wantsJson() || $request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Đã xóa sản phẩm khỏi giỏ hàng.',
+                'cart_count' => $cartCount
+            ]);
+        }
+
         return redirect()->route('cart.index')->with('success', 'Đã xóa sản phẩm khỏi giỏ hàng.'); 
-    } 
+    }
 
     /** 
      * 4. Xử lý đặt hàng và lưu vào bảng orders, order_items từ thông tin giỏ hàng. 
@@ -175,7 +215,7 @@ class CartController extends Controller
 
         $totalPrice = 0; 
         foreach ($cartItems as $item) { 
-            $totalPrice += $item->product->price * $item->quantity; 
+            $totalPrice += $item->product->effective_price * $item->quantity; 
         } 
 
         try { 
@@ -197,13 +237,13 @@ class CartController extends Controller
             ]); 
 
             foreach ($cartItems as $item) { 
-                $subtotal = $item->product->price * $item->quantity; 
+                $subtotal = $item->product->effective_price * $item->quantity; 
                 OrderItem::create([ 
                     'order_id'     => $order->id, 
                     'product_id'   => $item->product_id, 
                     'product_name' => $item->product->name, 
                     'image'        => $item->product->image ?? $item->product->image_path, 
-                    'price'        => $item->product->price, 
+                    'price'        => $item->product->effective_price, 
                     'quantity'     => $item->quantity, 
                     'subtotal'     => $subtotal, 
                 ]); 
@@ -222,4 +262,6 @@ class CartController extends Controller
             return redirect()->back()->with('error', 'Có lỗi xảy ra trong quá trình đặt hàng. Vui lòng thử lại!')->withInput(); 
         } 
     } 
-}
+
+
+    }

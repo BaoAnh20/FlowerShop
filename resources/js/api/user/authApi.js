@@ -12,6 +12,32 @@ export const authApi = {
         }
     },
 
+    sendRegisterOtp: async (userData) => {
+        try {
+            const response = await window.axios.post('/api/register/send-otp', userData);
+            return { ok: true, data: response.data };
+        } catch (error) {
+            return { 
+                ok: false, 
+                status: error.response?.status || 500, 
+                data: error.response?.data || { message: 'Lỗi gửi mã xác thực!' } 
+            };
+        }
+    },
+
+    verifyRegisterOtp: async (payload) => {
+        try {
+            const response = await window.axios.post('/api/register/verify-otp', payload);
+            return { ok: true, data: response.data };
+        } catch (error) {
+            return { 
+                ok: false, 
+                status: error.response?.status || 500, 
+                data: error.response?.data || { message: 'Lỗi xác thực mã OTP!' } 
+            };
+        }
+    },
+
     register: async (userData) => {
         try {
             const response = await window.axios.post('/api/register', userData);

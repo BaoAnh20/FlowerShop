@@ -326,3 +326,36 @@ p, span, a, li, label, button, input, textarea, select, .dropdown-item {
 .main-content .row.g-4.mb-4 .col-md-3 .card strong {
     color: #5c0d0f !important;
 }
+
+
+
+
+/* --- TÙY CHỈNH RIÊNG CHO CÁC NÚT BỘ LỌC TRẠNG THÁI (ĐỎ RƯỢU BAFLLORIST) --- */
+.filter-btn {
+    background: #ffffff !important;
+    border: 1px solid #d1c7bd !important;
+    color: #5c0d0f !important;
+    font-weight: 600;
+    transition: var(--transition-fast) !important;
+}
+
+.filter-btn:hover {
+    background: #f4f1ee !important;
+    color: #7b1113 !important;
+    border-color: #7b1113 !important;
+    transform: translateY(-1px);
+}
+
+/* Trạng thái khi nút lọc được chọn (Active) -> Đỏ rượu đậm chuẩn BAFlorist */
+.filter-btn.active, 
+.filter-btn.btn-primary-custom {
+    background: linear-gradient(135deg, #7b1113 0%, #5c0d0f 100%) !important;
+    border-color: #7b1113 !important;
+    color: #ffffff !important;
+    box-shadow: 0 4px 15px rgba(123, 17, 19, 0.3) !important;
+}
+
+.filter-btn.active *, 
+.filter-btn.btn-primary-custom * {
+    color: #ffffff !important;
+}

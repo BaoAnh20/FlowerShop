@@ -1,4 +1,29 @@
 export const productAdminApi = {
+    getAdminProducts: async (queryString = '') => {
+        try {
+            const token = localStorage.getItem('auth_token');
+            const url = queryString ? `/api/admin/products?${queryString}` : '/api/admin/products';
+            const response = await window.axios.get(url, {
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            return { ok: true, data: response.data };
+        } catch (error) {
+            return { ok: false, status: error.response?.status || 500, data: error.response?.data };
+        }
+    },
+
+    getAdminCategories: async () => {
+        try {
+            const token = localStorage.getItem('auth_token');
+            const response = await window.axios.get('/api/admin/categories', {
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            return { ok: true, data: response.data };
+        } catch (error) {
+            return { ok: false, status: error.response?.status || 500, data: error.response?.data };
+        }
+    },
+
     createProduct: async (productData) => {
         try {
             const token = localStorage.getItem('auth_token');
@@ -14,11 +39,9 @@ export const productAdminApi = {
     updateProduct: async (id, productData) => {
         try {
             const token = localStorage.getItem('auth_token');
-            
             if (productData instanceof FormData && !productData.has('_method')) {
                 productData.append('_method', 'PUT');
             }
-
             const response = await window.axios.post(`/api/admin/products/${id}`, productData, {
                 headers: { Authorization: `Bearer ${token}` }
             });

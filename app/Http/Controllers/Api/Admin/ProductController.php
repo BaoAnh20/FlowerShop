@@ -5,216 +5,227 @@ namespace App\Http\Controllers\Api\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\ProductImage;
+use App\Services\CloudinaryService;
+use App\Services\GeminiEmbeddingService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 
-class ProductController extends Controller 
+class ProductController extends Controller
 {
-   public function index(Request $request) 
+    public function index(Request $request)
     {
-        // Admin lấy toàn bộ sản phẩm (cả đang kinh doanh và ngừng kinh doanh)
-        $query = Product::with(['category', 'images']); 
+        $query = Product::with(['category', 'images']);
 
-        if ($request->has('is_active')) {
-            $query->where('is_active', $request->is_active);
+        if ($request->filled('is_active') || $request->has('is_active')) {
+            $rawActive = $request->input('is_active');
+            if ($rawActive !== null && $rawActive !== '') {
+                $boolActive = filter_var($rawActive, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+                if ($boolActive !== null) {
+                    $query->where('is_active', $boolActive);
+                }
+            }
         }
 
-        // Bổ sung điều kiện lọc hết hàng (Kho = 0)
-        if ($request->has('out_of_stock') && $request->out_of_stock == 1) {
+        if ($request->has('out_of_stock') && (int) $request->out_of_stock === 1) {
             $query->where('stock_quantity', 0);
         }
 
-        // Hỗ trợ lọc theo 1 hoặc nhiều category_id cách nhau bởi dấu phẩy
-        if ($request->has('category_id') && !empty($request->category_id)) {
-            $categoryIds = explode(',', $request->category_id);
+        if ($request->filled('category_id')) {
+            $categoryIds = array_filter(array_map('trim', explode(',', (string) $request->category_id)));
             if (count($categoryIds) > 1) {
                 $query->whereIn('category_id', $categoryIds);
-            } else {
-                $query->where('category_id', trim($request->category_id));
+            } elseif (count($categoryIds) === 1) {
+                $query->where('category_id', $categoryIds[0]);
             }
         }
 
-        if ($request->has('search') && !empty($request->search)) {
-            $keyword = trim($request->search);
-            $query->where(function($q) use ($keyword) {
+        if ($request->filled('search')) {
+            $keyword = trim((string) $request->search);
+            $query->where(function ($q) use ($keyword) {
                 $q->where('name', 'ilike', '%' . $keyword . '%')
-                  ->orWhere('details', 'ilike', '%' . $keyword . '%');
+                    ->orWhere('details', 'ilike', '%' . $keyword . '%');
             });
         }
 
-$query->orderBy('created_at', 'desc');
-    $products = $query->get(); // <-- lấy toàn bộ danh sách đã lọc
-
-    return response()->json([
-        'success' => true,
-        'data' => $products
-    ], 200);
-    }
-    public function show($id) 
-    { 
-        $product = Product::with(['category', 'images'])->find($id);
-        if (!$product) { 
-            return response()->json([ 'success' => false, 'message' => 'Không tìm thấy sản phẩm!' ], 404); 
-        } 
-        return response()->json([ 'success' => true, 'data' => $product ], 200); 
-    } 
-
-    public function store(Request $request) 
-    { 
-        $validated = $request->validate([ 
-            'category_id' => 'required|exists:categories,id', 
-            'name' => 'required|string|max:100', 
-            'image' => 'nullable|sometimes|image|mimes:jpeg,png,jpg,webp|max:2048', 
-            'images.*' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048', 
-            'details' => 'required|string', 
-            'price' => 'required|numeric|min:0', 
-            'stock_quantity' => 'required|integer|min:0', 
-            'style' => 'nullable|string|max:100', 
-            'primary_flower' => 'nullable|string|max:100', 
-            'occasion' => 'nullable|string|max:100', 
-            'is_active' => 'boolean', 
-        ]); 
-
-        if ($request->hasFile('image')) {
-            $file = $request->file('image');
-            $filename = time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
-            $file->move(public_path('storage/images'), $filename);
-            $validated['image'] = $filename; 
-        }
-
-        $product = Product::create($validated); 
-
-        if ($request->hasFile('images')) {
-            foreach ($request->file('images') as $subFile) {
-                $subFilename = time() . '_' . uniqid() . '.' . $subFile->getClientOriginalExtension();
-                $subFile->move(public_path('storage/images'), $subFilename);
-                
-                ProductImage::create([
-                    'product_id' => $product->id,
-                    'image_path' => $subFilename
-                ]);
-            }
-        }
-
-        return response()->json([ 
-            'success' => true, 
-            'message' => 'Thêm sản phẩm thành công!', 
-            'data' => $product->load(['category', 'images']) 
-        ], 201); 
-    } 
-
-    public function update(Request $request, $id) 
-    { 
-        $product = Product::find($id); 
-        if (!$product) { 
-            return response()->json([ 'success' => false, 'message' => 'Không tìm thấy sản phẩm!' ], 404); 
-        } 
-
-        $validated = $request->validate([ 
-            'category_id' => 'sometimes|exists:categories,id', 
-            'name' => 'sometimes|string|max:100', 
-            'image' => 'nullable|sometimes|image|mimes:jpeg,png,jpg,webp|max:2048', 
-            'images.*' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048', 
-            'details' => 'sometimes|string', 
-            'price' => 'sometimes|numeric|min:0', 
-            'stock_quantity' => 'sometimes|integer|min:0', 
-            'style' => 'nullable|string|max:100', 
-            'primary_flower' => 'nullable|string|max:100', 
-            'occasion' => 'nullable|string|max:100', 
-            'is_active' => 'boolean', 
-        ]); 
-
-        if ($request->hasFile('image')) {
-            $file = $request->file('image');
-            $filename = time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
-            $file->move(public_path('storage/images'), $filename);
-            $validated['image'] = $filename;
-        }
-
-        $product->update($validated); 
-
-        if ($request->hasFile('images')) {
-            foreach ($request->file('images') as $subFile) {
-                $subFilename = time() . '_' . uniqid() . '.' . $subFile->getClientOriginalExtension();
-                $subFile->move(public_path('storage/images'), $subFilename);
-                ProductImage::create([
-                    'product_id' => $product->id,
-                    'image_path' => $subFilename
-                ]);
-            }
-        }
-
-        return response()->json([ 
-            'success' => true, 
-            'message' => 'Cập nhật sản phẩm thành công!', 
-            'data' => $product->load(['category', 'images']) 
-        ], 200); 
-    } 
-
-    // public function destroy($id) 
-    // { 
-    //     $product = Product::find($id); 
-    //     if (!$product) { 
-    //         return response()->json([ 'success' => false, 'message' => 'Không tìm thấy sản phẩm!' ], 404); 
-    //     } 
-    //     $product->delete(); 
-    //     return response()->json([ 
-    //         'success' => true, 
-    //         'message' => 'Xóa sản phẩm thành công!' 
-    //     ], 200); 
-    // } 
-public function destroy($id)
-{
-    $product = Product::with('images')->find($id);
-    if (!$product) {
-        return response()->json([
-            'success' => false, 
-            'message' => 'Không tìm thấy sản phẩm!'
-        ], 404);
-    }
-
-    try {
-        // 1. Xóa file ảnh chính vật lý nếu có
-        if ($product->image) {
-            $mainPath = public_path('storage/images/' . $product->image);
-            if (file_exists($mainPath)) { 
-                @unlink($mainPath); 
-            }
-        }
-
-        // 2. Xóa các file ảnh phụ vật lý và bản ghi ảnh phụ (nếu có)
-        if ($product->images && $product->images->count() > 0) {
-            foreach ($product->images as $subImage) {
-                if ($subImage->image_path) {
-                    $subPath = public_path('storage/images/' . $subImage->image_path);
-                    if (file_exists($subPath)) { 
-                        @unlink($subPath); 
-                    }
-                }
-                $subImage->delete();
-            }
-        }
-
-        // 3. Xóa sản phẩm khỏi giỏ hàng của khách (bảng 'cart' đúng chuẩn CSDL của bạn)
-        if (\Schema::hasTable('cart')) {
-            \DB::table('cart')->where('product_id', $id)->delete();
-        }
-
-        // 4. Tiến hành xóa sản phẩm
-        $product->delete();
+        $query->orderBy('created_at', 'desc');
+        $products = $query->get();
 
         return response()->json([
-            'success' => true, 
-            'message' => 'Xóa sản phẩm thành công!'
+            'success' => true,
+            'data' => $products
         ], 200);
-
-    } catch (\Exception $e) {
-        return response()->json([
-            'success' => false, 
-            'message' => 'Lỗi hệ thống khi xóa: ' . $e->getMessage()
-        ], 500);
     }
-}
 
+    public function show($id)
+    {
+        $product = Product::with(['category', 'images'])->find($id);
+        if (!$product) {
+            return response()->json(['success' => false, 'message' => 'Không tìm thấy sản phẩm!'], 404);
+        }
+        return response()->json(['success' => true, 'data' => $product], 200);
+    }
+
+    public function store(Request $request, CloudinaryService $cloudinary, GeminiEmbeddingService $embeddingService)
+    {
+        if ($request->has('sale_price') && ($request->input('sale_price') === '' || $request->input('sale_price') === null)) {
+            $request->merge(['sale_price' => null]);
+        }
+
+        $validated = $request->validate([
+            'category_id' => 'required|exists:categories,id',
+            'name' => 'required|string|max:100',
+            'image' => 'nullable|sometimes|image|mimes:jpeg,png,jpg,webp|max:2048',
+            'images.*' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
+            'details' => 'required|string',
+            'price' => 'required|numeric|min:0',
+            'sale_price' => 'nullable|numeric|min:0|lte:price',
+            'stock_quantity' => 'required|integer|min:0',
+            'style' => 'nullable|string|max:100',
+            'primary_flower' => 'nullable|string|max:100',
+            'occasion' => 'nullable|string|max:100',
+            'is_active' => 'boolean',
+            'is_featured' => 'boolean',
+        ]);
+
+        if ($request->hasFile('image')) {
+            $validated['image'] = $cloudinary->uploadImage($request->file('image'), 'baflorist/products');
+        }
+
+        $product = Product::create($validated);
+
+        if ($request->hasFile('images')) {
+            foreach ($request->file('images') as $subFile) {
+                $subUrl = $cloudinary->uploadImage($subFile, 'baflorist/products/gallery');
+
+                ProductImage::create([
+                    'product_id' => $product->id,
+                    'image_path' => $subUrl,
+                ]);
+            }
+        }
+
+        $this->safeSyncEmbedding($embeddingService, $product);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Thêm sản phẩm thành công!',
+            'data' => $product->load(['category', 'images'])
+        ], 201);
+    }
+
+    public function update(Request $request, $id, CloudinaryService $cloudinary, GeminiEmbeddingService $embeddingService)
+    {
+        $product = Product::find($id);
+        if (!$product) {
+            return response()->json(['success' => false, 'message' => 'Không tìm thấy sản phẩm!'], 404);
+        }
+
+        if ($request->has('sale_price') && ($request->input('sale_price') === '' || $request->input('sale_price') === null)) {
+            $request->merge(['sale_price' => null]);
+        }
+
+        $validated = $request->validate([
+            'category_id' => 'sometimes|exists:categories,id',
+            'name' => 'sometimes|string|max:100',
+            'image' => 'nullable|sometimes|image|mimes:jpeg,png,jpg,webp|max:2048',
+            'images.*' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
+            'details' => 'sometimes|string',
+            'price' => 'sometimes|numeric|min:0',
+            'sale_price' => 'nullable|numeric|min:0',
+            'stock_quantity' => 'sometimes|integer|min:0',
+            'style' => 'nullable|string|max:100',
+            'primary_flower' => 'nullable|string|max:100',
+            'occasion' => 'nullable|string|max:100',
+            'is_active' => 'boolean',
+            'is_featured' => 'boolean',
+        ]);
+
+        $effectivePrice = isset($validated['price']) ? (float) $validated['price'] : (float) $product->price;
+        if (array_key_exists('sale_price', $validated) && $validated['sale_price'] !== null) {
+            if ((float) $validated['sale_price'] > $effectivePrice) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Giá khuyến mãi không được lớn hơn giá bán.',
+                    'errors' => ['sale_price' => ['Giá khuyến mãi không được lớn hơn giá bán.']]
+                ], 422);
+            }
+        }
+
+        if ($request->hasFile('image')) {
+            $validated['image'] = $cloudinary->uploadImage($request->file('image'), 'baflorist/products');
+        }
+
+        $product->update($validated);
+
+        if ($request->hasFile('images')) {
+            foreach ($request->file('images') as $subFile) {
+                $subUrl = $cloudinary->uploadImage($subFile, 'baflorist/products/gallery');
+
+                ProductImage::create([
+                    'product_id' => $product->id,
+                    'image_path' => $subUrl,
+                ]);
+            }
+        }
+
+        $this->safeSyncEmbedding($embeddingService, $product);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Cập nhật sản phẩm thành công!',
+            'data' => $product->load(['category', 'images'])
+        ], 200);
+    }
+
+    public function destroy($id)
+    {
+        $product = Product::with('images')->find($id);
+        if (!$product) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Không tìm thấy sản phẩm!'
+            ], 404);
+        }
+
+        try {
+            if ($product->image && !preg_match('/^https?:\/\//i', $product->image)) {
+                $mainPath = public_path('storage/images/' . $product->image);
+                if (file_exists($mainPath)) {
+                    @unlink($mainPath);
+                }
+            }
+
+            if ($product->images && $product->images->count() > 0) {
+                foreach ($product->images as $subImage) {
+                    if ($subImage->image_path && !preg_match('/^https?:\/\//i', $subImage->image_path)) {
+                        $subPath = public_path('storage/images/' . $subImage->image_path);
+                        if (file_exists($subPath)) {
+                            @unlink($subPath);
+                        }
+                    }
+                    $subImage->delete();
+                }
+            }
+
+            if (Schema::hasTable('cart')) {
+                DB::table('cart')->where('product_id', $id)->delete();
+            }
+
+            $product->delete();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Xóa sản phẩm thành công!'
+            ], 200);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Lỗi hệ thống khi xóa: ' . $e->getMessage()
+            ], 500);
+        }
+    }
 
     public function destroySubImage($id)
     {
@@ -223,9 +234,11 @@ public function destroy($id)
             return response()->json(['success' => false, 'message' => 'Không tìm thấy ảnh phụ!'], 404);
         }
 
-        $filePath = public_path('storage/images/' . $subImage->image_path);
-        if (file_exists($filePath)) {
-            @unlink($filePath);
+        if ($subImage->image_path && !preg_match('/^https?:\/\//i', $subImage->image_path)) {
+            $filePath = public_path('storage/images/' . $subImage->image_path);
+            if (file_exists($filePath)) {
+                @unlink($filePath);
+            }
         }
 
         $subImage->delete();
@@ -233,30 +246,39 @@ public function destroy($id)
         return response()->json(['success' => true, 'message' => 'Xóa ảnh phụ thành công!'], 200);
     }
 
-   public function setMainImage(Request $request, $id)
-{
-    $product = Product::find($id);
-    if (!$product) {
-        return response()->json(['success' => false, 'message' => 'Không tìm thấy sản phẩm!'], 404);
+    public function setMainImage(Request $request, $id)
+    {
+        $product = Product::find($id);
+        if (!$product) {
+            return response()->json(['success' => false, 'message' => 'Không tìm thấy sản phẩm!'], 404);
+        }
+
+        $validated = $request->validate([
+            'main_image_path' => 'required|string',
+        ]);
+
+        $rawPath = trim($validated['main_image_path']);
+
+        $product->image = preg_match('/^https?:\/\//i', $rawPath)
+            ? $rawPath
+            : basename($rawPath);
+
+        $product->save();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Đổi ảnh chính thành công!',
+            'data' => $product->load(['category', 'images'])
+        ], 200);
     }
 
-    $validated = $request->validate([
-        'main_image_path' => 'required|string',
-    ]);
-
-    $rawPath = $validated['main_image_path'];
-    
-    // Xử lý bóc tách để chỉ lấy tên file thuần (tránh bị dính thư mục rác như storage/images/ nếu có)
-    // Ví dụ: nếu truyền vào /storage/images/abc.jpg hoặc storage/images/abc.jpg -> chỉ lấy abc.jpg
-    $filename = basename($rawPath);
-
-    $product->image = $filename;
-    $product->save();
-
-    return response()->json([
-        'success' => true,
-        'message' => 'Đổi ảnh chính thành công!',
-        'data' => $product->load(['category', 'images'])
-    ], 200);
-}
+    private function safeSyncEmbedding(GeminiEmbeddingService $embeddingService, Product $product): void
+    {
+        try {
+            $product->unsetRelation('category');
+            $embeddingService->syncProduct($product);
+        } catch (\Throwable $e) {
+            Log::warning("Không thể đồng bộ embedding cho Product #{$product->id}: " . $e->getMessage());
+        }
+    }
 }

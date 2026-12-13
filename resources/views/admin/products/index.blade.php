@@ -4,109 +4,70 @@
 @section('page_title', 'Quản Lý Danh Mục & Mẫu Hoa')
 
 @section('content')
-<!-- TAB CHUYỂN ĐỔI SẢN PHẨM - DANH MỤC -->
-<ul class="nav nav-pills mb-4 gap-2" id="adminTab" role="tablist">
-    <li class="nav-item" role="presentation">
-        <button class="nav-link active rounded-pill px-4 fw-bold shadow-sm" id="products-tab" data-bs-toggle="pill" data-bs-target="#products-pane" type="button" role="tab" aria-controls="products-pane" aria-selected="true" style="background-color: #7b1113; color: #ffffff; border: 1px solid #7b1113;">
-            <i class="fa-solid fa-spa me-2"></i> Quản Lý Mẫu Hoa
-        </button>
-    </li>
-    <li class="nav-item" role="presentation">
-        <button class="nav-link rounded-pill px-4 fw-bold shadow-sm" id="categories-tab" data-bs-toggle="pill" data-bs-target="#categories-pane" type="button" role="tab" aria-controls="categories-pane" aria-selected="false" style="background-color: #ffffff; color: #5c0d0f; border: 1px solid #d1c7bd;">
-            <i class="fa-solid fa-list me-2"></i> Quản Lý Danh Mục
-        </button>
-    </li>
-</ul>
+<!-- NÚT CHUYỂN TRANG MẪU HOA / DANH MỤC -->
+<div class="d-flex flex-wrap gap-2 mb-4">
+    <a href="{{ route('admin.products.index') }}"
+        class="btn rounded-pill px-4 fw-bold shadow-sm text-white"
+        style="background-color: #7b1113; border: 1px solid #7b1113;">
+        <i class="fa-solid fa-spa me-2"></i> Quản Lý Mẫu Hoa
+    </a>
+    <a href="{{ route('admin.products.categories') }}"
+        class="btn rounded-pill px-4 fw-bold shadow-sm"
+        style="background-color: #ffffff; color: #5c0d0f; border: 1px solid #d1c7bd;">
+        <i class="fa-solid fa-list me-2"></i> Quản Lý Danh Mục
+    </a>
+</div>
 
-<div class="tab-content" id="adminTabContent">
-    <!-- TAB SẢN PHẨM -->
-    <div class="tab-pane fade show active" id="products-pane" role="tabpanel" aria-labelledby="products-tab">
-        <!-- KHUNG TÌM KIẾM - BỘ LỌC -->
-        <div class="d-flex flex-column flex-lg-row justify-content-between align-items-stretch align-items-lg-center gap-3 mb-4">
-            <div class="d-flex flex-column flex-md-row gap-2 flex-grow-1 align-items-center" style="max-width: 850px;">
-                <!-- Tìm kiếm -->
-                <div class="search-box position-relative flex-grow-1 w-100">
-                    <span class="position-absolute top-50 start-0 translate-middle-y ms-3 text-muted">
-                        <i class="fa-solid fa-search"></i>
-                    </span>
-                    <input type="text" id="productSearchInput" class="form-control rounded-pill ps-5 pe-4 py-2 border shadow-sm text-dark bg-white" placeholder="Tìm kiếm tên mẫu hoa hoặc SKU..." style="border-color: #e5e2de !important;">
-                </div>
-                <!-- Lọc Danh mục -->
-                <div style="min-width: 170px;" class="w-100 w-md-auto">
-                    <select id="filterCategory" class="form-select rounded-pill px-3 py-2 border shadow-sm text-dark bg-white" style="border-color: #e5e2de !important;">
-                        <option value="">Lọc theo danh mục</option>
-                    </select>
-                </div>
-                <!-- Lọc Trạng thái -->
-                <div style="min-width: 170px;" class="w-100 w-md-auto">
-                    <select id="filterStatus" class="form-select rounded-pill px-3 py-2 border shadow-sm text-dark bg-white" style="border-color: #e5e2de !important;">
-                        <option value="">Lọc theo trạng thái</option>
-                        <option value="active">Đang kinh doanh</option>
-                        <option value="inactive">Ngừng kinh doanh</option>
-                        <option value="out_of_stock">Hết hàng (Kho = 0)</option>
-                    </select>
-                </div>
-                <button type="button" class="btn btn-outline-secondary rounded-pill px-3 py-2 shadow-sm d-flex align-items-center justify-content-center gap-1 flex-shrink-0" onclick="clearProductFilters()" title="Đặt lại bộ lọc">
-                    <i class="fa-solid fa-rotate-left"></i> <span>Xóa lọc</span>
-                </button>
-            </div>
-            <!-- Thêm sản phẩm -->
-            <button type="button" class="btn btn-primary rounded-pill px-4 py-2 text-white fw-bold shadow-sm d-flex align-items-center justify-content-center gap-2 flex-shrink-0" data-bs-toggle="modal" data-bs-target="#productModal" onclick="resetProductForm()" style="background-color: #7b1113; border: none;">
-                <i class="fa-solid fa-plus-circle fs-5" style="color: #ffffff !important;"></i>
-                <span style="color: #ffffff !important;">Thêm Mẫu Hoa Mới</span>
-            </button>
+<!-- KHUNG TÌM KIẾM - BỘ LỌC -->
+<div class="d-flex flex-column flex-lg-row justify-content-between align-items-stretch align-items-lg-center gap-3 mb-4">
+    <div class="d-flex flex-column flex-md-row gap-2 flex-grow-1 align-items-center" style="max-width: 850px;">
+        <div class="search-box position-relative flex-grow-1 w-100">
+            <span class="position-absolute top-50 start-0 translate-middle-y ms-3 text-muted">
+                <i class="fa-solid fa-search"></i>
+            </span>
+            <input type="text" id="productSearchInput" class="form-control rounded-pill ps-5 pe-4 py-2 border shadow-sm text-dark bg-white" placeholder="Tìm kiếm tên mẫu hoa hoặc SKU..." style="border-color: #e5e2de !important;">
         </div>
-
-        <div class="card border-0 shadow-sm bg-white p-3" style="border-radius: 16px;">
-            <div class="table-responsive">
-                <table class="table align-middle table-hover mb-0">
-                    <thead>
-                        <tr class="text-uppercase fs-7 border-bottom" style="background-color: #f9f8f6;">
-                            <th style="width: 110px; color: #5c0d0f !important;" class="py-3">Hình Ảnh</th>
-                            <th class="py-3" style="color: #5c0d0f !important;">Tên Sản Phẩm</th>
-                            <th class="py-3" style="color: #5c0d0f !important;">Danh Mục</th>
-                            <th class="py-3" style="color: #5c0d0f !important;">Giá & Tồn Kho</th>
-                            <th class="text-end py-3" style="width: 190px; color: #5c0d0f !important;">Thao Tác</th>
-                        </tr>
-                    </thead>
-                    <tbody id="productsTableBody">
-                        <tr>
-                            <td colspan="5" class="text-center py-4 text-muted">Đang tải danh sách sản phẩm...</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+        <div style="min-width: 170px;" class="w-100 w-md-auto">
+            <select id="filterCategory" class="form-select rounded-pill px-3 py-2 border shadow-sm text-dark bg-white" style="border-color: #e5e2de !important;">
+                <option value="">Lọc theo danh mục</option>
+            </select>
         </div>
+        <div style="min-width: 170px;" class="w-100 w-md-auto">
+            <select id="filterStatus" class="form-select rounded-pill px-3 py-2 border shadow-sm text-dark bg-white" style="border-color: #e5e2de !important;">
+                <option value="">Lọc theo trạng thái</option>
+                <option value="active">Đang kinh doanh</option>
+                <option value="inactive">Ngừng kinh doanh</option>
+                <option value="out_of_stock">Hết hàng (Kho = 0)</option>
+            </select>
+        </div>
+        <button type="button" class="btn btn-outline-secondary rounded-pill px-3 py-2 shadow-sm d-flex align-items-center justify-content-center gap-1 flex-shrink-0" onclick="clearProductFilters()" title="Đặt lại bộ lọc">
+            <i class="fa-solid fa-rotate-left"></i> <span>Xóa lọc</span>
+        </button>
     </div>
+    <button type="button" class="btn btn-primary rounded-pill px-4 py-2 text-white fw-bold shadow-sm d-flex align-items-center justify-content-center gap-2 flex-shrink-0" data-bs-toggle="modal" data-bs-target="#productModal" onclick="resetProductForm()" style="background-color: #7b1113; border: none;">
+        <i class="fa-solid fa-plus-circle fs-5" style="color: #ffffff !important;"></i>
+        <span style="color: #ffffff !important;">Thêm Mẫu Hoa Mới</span>
+    </button>
+</div>
 
-    <!-- TAB DANH MỤC -->
-    <div class="tab-pane fade" id="categories-pane" role="tabpanel" aria-labelledby="categories-tab">
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <p class="small mb-0 text-muted">Quản lý các nhóm hoa tươi (Hoa Sinh Nhật, Khai Trương, Tình Yêu...)</p>
-            <button type="button" class="btn btn-sm btn-primary px-4 py-2 fw-bold shadow-sm rounded-pill" data-bs-toggle="modal" data-bs-target="#categoryModal" onclick="resetCategoryForm()">
-                <i class="fa-solid fa-plus me-1"></i> Thêm Danh Mục Mới
-            </button>
-        </div>
-        <div class="card border-0 shadow-sm bg-white p-3" style="border-radius: 16px;">
-            <div class="table-responsive">
-                <table class="table align-middle">
-                    <thead>
-                        <tr class="small border-bottom" style="background-color: #f9f8f6;">
-                            <th style="width: 90px; color: #5c0d0f !important; padding: 14px 12px;">HÌNH ẢNH</th>
-                            <th style="width: 80px; color: #5c0d0f !important; padding: 14px 12px;">STT</th>
-                            <th style="color: #5c0d0f !important; padding: 14px 12px;">TÊN DANH MỤC</th>
-                            <th style="color: #5c0d0f !important; padding: 14px 12px;">MÔ TẢ</th>
-                            <th class="text-end" style="width: 180px; color: #5c0d0f !important; padding: 14px 12px;">THAO TÁC</th>
-                        </tr>
-                    </thead>
-                    <tbody id="categoriesTableBody">
-                        <tr>
-                            <td colspan="5" class="text-center py-4 text-muted">Đang tải danh mục...</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-        </div>
+<div class="card border-0 shadow-sm bg-white p-3" style="border-radius: 16px;">
+    <div class="table-responsive">
+        <table class="table align-middle table-hover mb-0">
+            <thead>
+                <tr class="text-uppercase fs-7 border-bottom" style="background-color: #f9f8f6;">
+                    <th style="width: 110px; color: #5c0d0f !important;" class="py-3">Hình Ảnh</th>
+                    <th class="py-3" style="color: #5c0d0f !important;">Tên Sản Phẩm</th>
+                    <th class="py-3" style="color: #5c0d0f !important;">Danh Mục</th>
+                    <th class="py-3" style="color: #5c0d0f !important;">Giá & Tồn Kho</th>
+                    <th class="text-end py-3" style="width: 190px; color: #5c0d0f !important;">Thao Tác</th>
+                </tr>
+            </thead>
+            <tbody id="productsTableBody">
+                <tr>
+                    <td colspan="5" class="text-center py-4 text-muted">Đang tải danh sách sản phẩm...</td>
+                </tr>
+            </tbody>
+        </table>
     </div>
 </div>
 
@@ -123,8 +84,8 @@
                 </div>
                 <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            
-            <form id="productApiForm">
+
+            <form id="productApiForm" novalidate>
                 <input type="hidden" id="prodId">
                 <div class="modal-body pt-3">
                     <div class="mb-3">
@@ -139,10 +100,21 @@
                                 <option value="">-- Chọn danh mục --</option>
                             </select>
                         </div>
-               
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold text-dark">Dịp phù hợp</label>
+                            <input type="text" id="prodOccasion" class="form-control rounded-pill px-4 py-2.5 bg-light border-0 shadow-none text-dark" list="occasionSuggestions" placeholder="Sinh nhật, Khai trương, Tình yêu, Chia buồn...">
+                            <datalist id="occasionSuggestions">
+                                <option value="Sinh nhật">
+                                <option value="Khai trương">
+                                <option value="Tình yêu">
+                                <option value="Chia buồn">
+                                <option value="Chúc mừng">
+                                <option value="Kỷ niệm">
+                                <option value="Tri ân / Cảm ơn">
+                            </datalist>
+                        </div>
                     </div>
 
-                    <!-- KIỂU DÁNG & LOẠI HOA CHÍNH -->
                     <div class="row g-3 mb-3">
                         <div class="col-md-6">
                             <label class="form-label small fw-bold text-dark">Kiểu dáng <span class="text-danger">*</span></label>
@@ -176,87 +148,85 @@
                         </div>
                     </div>
 
-                    <!-- GIÁ BÁN - TỒN KHO -->
                     <div class="row g-3 mb-3">
                         <div class="col-md-6">
                             <label class="form-label small fw-bold text-dark">Giá bán (VNĐ) <span class="text-danger">*</span></label>
-                            <input type="number" id="prodPrice" class="form-control rounded-pill px-4 py-2.5 bg-light border-0 shadow-none text-dark" placeholder="Ví dụ: 7900000" required>
+                            <input type="number" id="prodPrice" class="form-control rounded-pill px-4 py-2.5 bg-light border-0 shadow-none text-dark" placeholder="Ví dụ: 790000" min="1" step="1000" required>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label small fw-bold text-dark">Số lượng tồn kho <span class="text-danger">*</span></label>
-                            <input type="number" id="prodStock" class="form-control rounded-pill px-4 py-2.5 bg-light border-0 shadow-none text-dark" placeholder="Ví dụ: 50" min="0" required>
+                            <input type="number" id="prodStock" class="form-control rounded-pill px-4 py-2.5 bg-light border-0 shadow-none text-dark" placeholder="Ví dụ: 50" min="0" step="1" required>
                         </div>
                     </div>
 
-                    <!-- ẢNH ĐẠI DIỆN CHÍNH & XEM TRƯỚC -->
+                    <div class="p-3 mb-3 rounded-4 bg-light border">
+                        <div class="d-flex align-items-center justify-content-between">
+                            <label class="form-check-label small fw-bold text-dark mb-0" for="prodPromoEnabled">
+                                Áp dụng khuyến mãi cho mẫu hoa
+                            </label>
+                            <div class="form-check form-switch m-0">
+                                <input class="form-check-input" type="checkbox" role="switch" id="prodPromoEnabled">
+                            </div>
+                        </div>
+
+                        <div id="prodPromoBox" class="mt-3 d-none">
+                            <div class="row g-3 align-items-center">
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-bold text-dark">Giá sau giảm (VNĐ) <span class="text-danger">*</span></label>
+                                    <input type="number" id="prodSalePrice" class="form-control rounded-pill px-4 py-2 bg-white border shadow-none text-dark" placeholder="Phải nhỏ hơn giá bán..." min="1" step="1000">
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="small text-muted">Xem trước mức giảm:</div>
+                                    <div class="d-flex align-items-center gap-2 mt-1 flex-wrap">
+                                        <span id="promoOriginalPreview" class="text-decoration-line-through text-muted small">0 đ</span>
+                                        <span id="promoFinalPreview" class="fw-bold text-danger">0 đ</span>
+                                        <span id="promoPercentBadge" class="badge rounded-pill bg-danger text-white">-0%</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="promoErrorText" class="text-danger small mt-2 d-none"></div>
+                        </div>
+                    </div>
+
                     <div class="mb-3">
-                        <label class="form-label small fw-bold text-dark">Ảnh Đại Diện Chính</label>
+                        <label class="form-label small fw-bold text-dark">
+                            Ảnh Đại Diện Chính <span id="mainImgRequiredMark" class="text-danger">*</span>
+                        </label>
                         <div class="d-flex align-items-center gap-3">
                             <div id="currentMainImgWrapper" class="position-relative overflow-hidden rounded-3 border shadow-sm bg-light" style="width: 70px; height: 70px;">
                                 <img id="currentMainImgPreview" src="https://images.unsplash.com/photo-1561181286-d3fee7d55364?q=80&w=200" class="w-100 h-100 object-fit-cover" alt="Main Preview">
                             </div>
                             <div class="flex-grow-1">
                                 <input type="file" id="prodImageFile" class="form-control rounded-pill px-4 py-2 bg-light border-0 shadow-none text-dark" accept="image/*">
-                                <small class="text-muted d-block mt-1" style="font-size: 11px;">Chọn file mới nếu muốn thay đổi ảnh đại diện chính.</small>
+                                <small class="text-muted d-block mt-1" style="font-size: 11px;">
+                                    Bắt buộc chọn ảnh đại diện khi thêm mới; khi sửa có thể giữ ảnh hiện tại hoặc chọn ảnh mới.
+                                </small>
                             </div>
                         </div>
                     </div>
 
-                    <!-- DANH SÁCH ẢNH PHỤ -->
                     <div class="mb-3" id="existingSubImagesContainer">
-                        <label class="form-label small fw-bold text-dark">Danh Sách Ảnh Phụ (Bấm vào ảnh để đặt làm ảnh chính, hoặc nhấn Xóa):</label>
+                        <label class="form-label small fw-bold text-dark">Ảnh Phụ Hiện Có (Bấm vào ảnh để đặt làm ảnh chính, hoặc nhấn Xóa):</label>
                         <div id="existingSubImagesList" class="d-flex flex-wrap gap-2 p-3 bg-light rounded-4 border" style="min-height: 80px;">
                             <span class="text-muted small fst-italic">Chưa có ảnh phụ nào.</span>
                         </div>
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label small fw-bold text-dark">Thêm Ảnh Phụ Mới</label>
+                        <label class="form-label small fw-bold text-dark">Thêm Ảnh Phụ Mới (Không bắt buộc)</label>
                         <input type="file" id="prodSubImagesFiles" class="form-control rounded-pill px-4 py-2 bg-light border-0 shadow-none text-dark" accept="image/*" multiple>
+                        <div id="newSubImagesPreviewList" class="d-flex flex-wrap gap-2 mt-2"></div>
                     </div>
 
                     <div class="mb-2">
                         <label class="form-label small fw-bold text-dark">Mô tả chi tiết sản phẩm</label>
-                        <textarea id="prodDesc" class="form-control rounded-4 p-3 bg-light border-0 shadow-none text-dark" rows="3" placeholder="Nhập thành phần hoa, ý nghĩa, thông điệp..."></textarea>
+                        <textarea id="prodDesc" class="form-control rounded-4 p-3 bg-light border-0 shadow-none text-dark" rows="3" placeholder="Nêu đặc điểm, loại hoa, cách thiết kế bó/giỏ/lẵng và ý nghĩa tặng phẩm..."></textarea>
                     </div>
                 </div>
 
                 <div class="modal-footer border-0 pt-3">
                     <button type="button" class="btn btn-light rounded-pill px-4 py-2 fw-semibold text-secondary shadow-sm" data-bs-dismiss="modal">Hủy bỏ</button>
                     <button type="submit" class="btn btn-primary rounded-pill px-5 py-2 text-white fw-bold shadow-sm" style="background-color: #7b1113;">Lưu Thay Đổi</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-<!-- MODAL DANH MỤC -->
-<div class="modal fade" id="categoryModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content rounded-4 border-0 p-3 shadow-lg bg-white">
-            <div class="modal-header border-0 pb-0">
-                <h5 class="modal-title fw-bold text-dark" id="catModalTitle">Thêm Danh Mục Mới</h5>
-                <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <form id="categoryApiForm">
-                <input type="hidden" id="catId">
-                <div class="modal-body">
-                    <div class="mb-3">
-                        <label class="form-label small fw-semibold text-dark">Tên danh mục <span class="text-danger">*</span></label>
-                        <input type="text" id="catName" class="form-control px-3 py-2.5 bg-light border-0 shadow-none text-dark rounded-pill" placeholder="Nhập tên danh mục hoa" required>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label small fw-semibold text-dark">Ảnh đại diện danh mục</label>
-                        <input type="file" id="catImageFile" class="form-control rounded-pill px-3 py-2 bg-light border-0 shadow-none text-dark" accept="image/*">
-                    </div>
-                    <div class="mb-2">
-                        <label class="form-label small fw-semibold text-dark">Mô tả ngắn</label>
-                        <textarea id="catDesc" class="form-control p-3 bg-light border-0 shadow-none text-dark rounded-4" rows="3" placeholder="Nhập mô tả cho danh mục..."></textarea>
-                    </div>
-                </div>
-                <div class="modal-footer border-0 pt-0">
-                    <button type="button" class="btn btn-sm btn-outline-secondary px-4 rounded-pill shadow-sm" data-bs-dismiss="modal">Hủy bỏ</button>
-                    <button type="submit" class="btn btn-sm btn-primary px-4 fw-bold rounded-pill shadow-sm" style="background-color: #7b1113;">Lưu Thay Đổi</button>
                 </div>
             </form>
         </div>
@@ -269,8 +239,6 @@
 .hover-scale { transition: transform 0.2s ease, box-shadow 0.2s ease; }
 .hover-scale:hover { transform: translateY(-2px); }
 .table-hover tbody tr:hover { background-color: rgba(123, 17, 19, 0.03) !important; }
-.nav-pills .nav-link.active { background-color: #7b1113 !important; color: #ffffff !important; border-color: #7b1113 !important; }
-.nav-pills .nav-link:not(.active) { background-color: #ffffff !important; color: #5c0d0f !important; border: 1px solid #d1c7bd !important; }
 </style>
 @endpush
 
@@ -278,41 +246,149 @@
 <script>
 let allProducts = [];
 let allCategories = [];
+let pendingSubFiles = [];
+const DEFAULT_IMG = 'https://images.unsplash.com/photo-1561181286-d3fee7d55364?q=80&w=200';
+const FALLBACK_IMG = 'https://images.unsplash.com/photo-1526047932273-341f2a7631f9?q=80&w=200';
+
+function getFormattedImageUrl(imgSrc) {
+    if (!imgSrc) return FALLBACK_IMG;
+    if (imgSrc.startsWith('http')) return imgSrc;
+    if (imgSrc.startsWith('storage/')) return '/' + imgSrc;
+    if (imgSrc.includes('categories/') || imgSrc.startsWith('categories')) {
+        return '/storage/' + (imgSrc.startsWith('/') ? imgSrc.substring(1) : imgSrc);
+    }
+    return (!imgSrc.startsWith('images/') ? '/storage/images/' : '/storage/') + imgSrc;
+}
+
+function formatMoneyVnd(val) {
+    return Number(val || 0).toLocaleString('vi-VN') + ' đ';
+}
+
+function getPromotionInfo(product) {
+    const price = Number(product.price || 0);
+    const rawSale = product.sale_price ?? product.discount_price ?? null;
+    const salePrice = rawSale !== null && rawSale !== '' ? Number(rawSale) : null;
+    const promoFlag = product.is_on_sale ?? product.has_promotion ?? (salePrice !== null);
+
+    if (!promoFlag || salePrice === null || Number.isNaN(salePrice) || salePrice <= 0 || price <= 0 || salePrice >= price) {
+        return { active: false, price, salePrice: null, percent: 0 };
+    }
+    const percent = Math.round(((price - salePrice) / price) * 100);
+    return { active: true, price, salePrice, percent };
+}
+
+function updatePromoPreview() {
+    const enabled = !!document.getElementById('prodPromoEnabled')?.checked;
+    const box = document.getElementById('prodPromoBox');
+    const errEl = document.getElementById('promoErrorText');
+    const origEl = document.getElementById('promoOriginalPreview');
+    const finalEl = document.getElementById('promoFinalPreview');
+    const pctEl = document.getElementById('promoPercentBadge');
+
+    if (box) box.classList.toggle('d-none', !enabled);
+    if (!enabled) {
+        if (errEl) { errEl.textContent = ''; errEl.classList.add('d-none'); }
+        return { valid: true };
+    }
+
+    const price = Number(document.getElementById('prodPrice')?.value || 0);
+    const salePrice = Number(document.getElementById('prodSalePrice')?.value || 0);
+
+    if (origEl) origEl.textContent = formatMoneyVnd(price);
+    if (finalEl) finalEl.textContent = formatMoneyVnd(salePrice);
+
+    if (price <= 0 || salePrice <= 0 || salePrice >= price) {
+        if (pctEl) pctEl.textContent = '0%';
+        const msg = price <= 0
+            ? 'Vui lòng nhập giá bán lớn hơn 0 trước khi đặt giá khuyến mãi.'
+            : (salePrice <= 0 ? 'Giá sau giảm phải lớn hơn 0.' : 'Giá sau giảm phải nhỏ hơn giá bán.');
+        if (errEl) { errEl.textContent = msg; errEl.classList.remove('d-none'); }
+        return { valid: false, message: msg };
+    }
+
+    const percent = Math.round(((price - salePrice) / price) * 100);
+    if (pctEl) pctEl.textContent = `-${percent}%`;
+    if (errEl) { errEl.textContent = ''; errEl.classList.add('d-none'); }
+    return { valid: true, salePrice };
+}
+
+function renderNewSubImagesPreview() {
+    const container = document.getElementById('newSubImagesPreviewList');
+    if (!container) return;
+    container.innerHTML = '';
+
+    pendingSubFiles.forEach((file, idx) => {
+        const wrap = document.createElement('div');
+        wrap.className = 'position-relative d-flex flex-column align-items-center p-1 border rounded-3 bg-light';
+        wrap.style.width = '76px';
+
+        const img = document.createElement('img');
+        img.className = 'rounded-2 mb-1';
+        img.style.cssText = 'width: 66px; height: 48px; object-fit: cover;';
+        img.alt = file.name;
+
+        const reader = new FileReader();
+        reader.onload = e => { img.src = e.target.result; };
+        reader.readAsDataURL(file);
+
+        const rmBtn = document.createElement('button');
+        rmBtn.type = 'button';
+        rmBtn.className = 'btn btn-sm btn-link text-danger p-0 text-decoration-none';
+        rmBtn.style.fontSize = '11px';
+        rmBtn.textContent = 'Bỏ ảnh';
+        rmBtn.addEventListener('click', () => {
+            pendingSubFiles.splice(idx, 1);
+            renderNewSubImagesPreview();
+        });
+
+        wrap.append(img, rmBtn);
+        container.appendChild(wrap);
+    });
+}
+
+function validateProductFormData(isEdit) {
+    const name = (document.getElementById('prodName')?.value || '').trim();
+    const categoryId = document.getElementById('prodCat')?.value || '';
+    const style = document.getElementById('prodStyle')?.value || '';
+    const price = Number(document.getElementById('prodPrice')?.value);
+    const stock = Number(document.getElementById('prodStock')?.value);
+    const mainImgFile = document.getElementById('prodImageFile')?.files?.[0];
+    const hasExistingMainImg = !!document.getElementById('prodId')?.dataset?.hasMainImage;
+
+    if (!name) return 'Vui lòng nhập tên mẫu hoa.';
+    if (!categoryId) return 'Vui lòng chọn danh mục sản phẩm.';
+    if (!style) return 'Vui lòng chọn kiểu dáng sản phẩm.';
+    if (Number.isNaN(price) || price <= 0) return 'Giá bán phải là số lớn hơn 0.';
+    if (Number.isNaN(stock) || stock < 0 || !Number.isInteger(stock)) return 'Số lượng tồn kho phải là số nguyên không âm.';
+    if (!isEdit && !mainImgFile) return 'Vui lòng tải lên ảnh đại diện chính cho mẫu hoa.';
+    if (isEdit && !mainImgFile && !hasExistingMainImg) return 'Vui lòng chọn ảnh đại diện chính.';
+
+    const promoCheck = updatePromoPreview();
+    if (!promoCheck.valid) return promoCheck.message || 'Giá khuyến mãi không hợp lệ.';
+
+    return null;
+}
 
 document.addEventListener("DOMContentLoaded", function() {
     loadAdminProducts();
-    loadAdminCategories();
     loadCategoryDropdown();
 
-    // Tự động gợi ý loại hoa chính khi gõ tên sản phẩm
     const prodNameInput = document.getElementById('prodName');
     if (prodNameInput) {
         prodNameInput.addEventListener('input', function() {
             const name = this.value.toLowerCase();
             const primaryFlowerInput = document.getElementById('prodPrimaryFlower');
-            if (primaryFlowerInput && !primaryFlowerInput.value) {
-                if (name.includes('hồng')) {
-                    primaryFlowerInput.value = 'Hoa Hồng';
-                } else if (name.includes('tulip')) {
-                    primaryFlowerInput.value = 'Hoa Tulip';
-                } else if (name.includes('hướng dương')) {
-                    primaryFlowerInput.value = 'Hoa Hướng Dương';
-                } else if (name.includes('sen')) {
-                    primaryFlowerInput.value = 'Hoa Sen';
-                } else if (name.includes('tú cầu') || name.includes('cẩm tú cầu')) {
-                    primaryFlowerInput.value = 'Hoa Cẩm Tú Cầu';
-                } else if (name.includes('lan')) {
-                    primaryFlowerInput.value = 'Hoa Lan Hồ Điệp';
-                } else if (name.includes('baby')) {
-                    primaryFlowerInput.value = 'Hoa Baby';
-                } else if (name.includes('cát tường')) {
-                    primaryFlowerInput.value = 'Hoa Cát Tường';
-                }
-            }
+            if (!primaryFlowerInput || primaryFlowerInput.value) return;
+            const map = [
+                [['hồng'], 'Hoa Hồng'], [['tulip'], 'Hoa Tulip'], [['hướng dương'], 'Hoa Hướng Dương'],
+                [['sen'], 'Hoa Sen'], [['tú cầu', 'cẩm tú cầu'], 'Hoa Cẩm Tú Cầu'],
+                [['lan'], 'Hoa Lan Hồ Điệp'], [['baby'], 'Hoa Baby'], [['cát tường'], 'Hoa Cát Tường']
+            ];
+            const found = map.find(([keys]) => keys.some(k => name.includes(k)));
+            if (found) primaryFlowerInput.value = found[1];
         });
     }
 
-    // Xem trước ảnh đại diện chính khi chọn file
     const prodImageFileInput = document.getElementById('prodImageFile');
     if (prodImageFileInput) {
         prodImageFileInput.addEventListener('change', function(event) {
@@ -320,96 +396,90 @@ document.addEventListener("DOMContentLoaded", function() {
             const mainImgPreview = document.getElementById('currentMainImgPreview');
             if (file && mainImgPreview) {
                 const reader = new FileReader();
-                reader.onload = function(e) {
-                    mainImgPreview.src = e.target.result;
-                }
+                reader.onload = e => { mainImgPreview.src = e.target.result; };
                 reader.readAsDataURL(file);
             }
         });
     }
 
-    // Bộ lọc tìm kiếm
-// Bộ lọc tìm kiếm & chọn trạng thái
-const searchInput = document.getElementById('productSearchInput');
-const filterCategory = document.getElementById('filterCategory');
-const filterStatus = document.getElementById('filterStatus');
-
-function loadFilteredAdminProducts() {
-    const keyword = searchInput ? searchInput.value.trim() : '';
-    const catId = filterCategory ? filterCategory.value : '';
-    const statusVal = filterStatus ? filterStatus.value : '';
-    
-    let url = '/api/admin/products?';
-    let params = [];
-    
-    if (keyword) params.push(`search=${encodeURIComponent(keyword)}`);
-    if (catId) params.push(`category_id=${encodeURIComponent(catId)}`);
-    
-    if (statusVal === 'active') {
-        params.push(`is_active=1`);
-    } else if (statusVal === 'inactive') {
-        params.push(`is_active=0`);
-    } else if (statusVal === 'out_of_stock') {
-        params.push(`out_of_stock=1`);
+    const subFilesInput = document.getElementById('prodSubImagesFiles');
+    if (subFilesInput) {
+        subFilesInput.addEventListener('change', function(event) {
+            const selected = Array.from(event.target.files || []);
+            if (selected.length > 0) {
+                pendingSubFiles = pendingSubFiles.concat(selected);
+                renderNewSubImagesPreview();
+                event.target.value = '';
+            }
+        });
     }
-    
-    if (params.length > 0) {
-        url += params.join('&');
-    }
-    
-    // Gọi hàm loadAdminProducts có truyền kèm URL đã lọc
-    loadAdminProducts(url);
-}
 
-// Lắng nghe sự kiện thay đổi bộ lọc
-if (searchInput) searchInput.addEventListener('input', loadFilteredAdminProducts);
-if (filterCategory) filterCategory.addEventListener('change', loadFilteredAdminProducts);
-if (filterStatus) filterStatus.addEventListener('change', loadFilteredAdminProducts);
+    const promoToggle = document.getElementById('prodPromoEnabled');
+    const prodPriceInput = document.getElementById('prodPrice');
+    const prodSalePriceInput = document.getElementById('prodSalePrice');
+    if (promoToggle) promoToggle.addEventListener('change', updatePromoPreview);
+    if (prodPriceInput) prodPriceInput.addEventListener('input', updatePromoPreview);
+    if (prodSalePriceInput) prodSalePriceInput.addEventListener('input', updatePromoPreview);
 
+    const searchInput = document.getElementById('productSearchInput');
+    const filterCategory = document.getElementById('filterCategory');
+    const filterStatus = document.getElementById('filterStatus');
+    if (searchInput) searchInput.addEventListener('input', loadFilteredAdminProducts);
+    if (filterCategory) filterCategory.addEventListener('change', loadFilteredAdminProducts);
+    if (filterStatus) filterStatus.addEventListener('change', loadFilteredAdminProducts);
 
-
-    // Submit Form Thêm / Sửa Sản Phẩm
     const productForm = document.getElementById('productApiForm');
     if (productForm) {
         productForm.addEventListener('submit', async function(e) {
             e.preventDefault();
             const id = document.getElementById('prodId').value;
+            const validationError = validateProductFormData(!!id);
+            if (validationError) {
+                alert(validationError);
+                return;
+            }
+
             const formData = new FormData();
-            
-            formData.append('name', document.getElementById('prodName').value);
+            formData.append('name', document.getElementById('prodName').value.trim());
             formData.append('category_id', document.getElementById('prodCat').value);
+            formData.append('occasion', (document.getElementById('prodOccasion')?.value || '').trim());
+            formData.append('style', document.getElementById('prodStyle').value);
+            formData.append('primary_flower', (document.getElementById('prodPrimaryFlower')?.value || '').trim());
             formData.append('price', document.getElementById('prodPrice').value);
             formData.append('stock_quantity', document.getElementById('prodStock').value);
-            // formData.append('is_active', document.getElementById('prodStatus').value);
-            
-            formData.append('primary_flower', document.getElementById('prodPrimaryFlower').value);
-            formData.append('style', document.getElementById('prodStyle').value);
             formData.append('details', document.getElementById('prodDesc').value);
+
+            const promoEnabled = !!document.getElementById('prodPromoEnabled')?.checked;
+            if (promoEnabled) {
+                const salePriceVal = document.getElementById('prodSalePrice').value;
+                formData.append('is_on_sale', '1');
+                formData.append('sale_price', salePriceVal);
+                formData.append('discount_price', salePriceVal);
+            } else {
+                formData.append('is_on_sale', '0');
+                formData.append('sale_price', '');
+                formData.append('discount_price', '');
+            }
 
             const mainImageFile = document.getElementById('prodImageFile').files[0];
             if (mainImageFile) formData.append('image', mainImageFile);
 
-            const subImageFiles = document.getElementById('prodSubImagesFiles').files;
-            for (let i = 0; i < subImageFiles.length; i++) {
-                formData.append('images[]', subImageFiles[i]);
+            for (let i = 0; i < pendingSubFiles.length; i++) {
+                formData.append('images[]', pendingSubFiles[i]);
             }
-
             if (id) formData.append('_method', 'PUT');
 
-            const token = localStorage.getItem('auth_token');
-            const url = id ? `/api/admin/products/${id}` : '/api/admin/products';
-
             try {
-                const response = await fetch(url, {
-                    method: 'POST',
-                    headers: { 'Accept': 'application/json', ...(token ? { 'Authorization': `Bearer ${token}` } : {}) },
-                    body: formData
-                });
-                const result = await response.json();
-                if (response.ok && result.success) {
+                const res = id
+                    ? await window.apiService.updateProduct(id, formData)
+                    : await window.apiService.createProduct(formData);
+                const result = res.data || {};
+
+                if (res.ok && result.success !== false) {
                     alert(id ? 'Cập nhật sản phẩm thành công!' : 'Thêm sản phẩm thành công!');
-                    bootstrap.Modal.getInstance(document.getElementById('productModal')).hide();
-                    loadAdminProducts();
+                    const modalInstance = bootstrap.Modal.getInstance(document.getElementById('productModal'));
+                    if (modalInstance) modalInstance.hide();
+                    loadFilteredAdminProducts();
                 } else {
                     alert('Lỗi: ' + (result.message || JSON.stringify(result.errors || 'Không thể lưu sản phẩm.')));
                 }
@@ -419,69 +489,34 @@ if (filterStatus) filterStatus.addEventListener('change', loadFilteredAdminProdu
             }
         });
     }
-
-    // Submit Form Thêm / Sửa Danh Mục
-    const categoryForm = document.getElementById('categoryApiForm');
-    if (categoryForm) {
-        categoryForm.addEventListener('submit', async function(e) {
-            e.preventDefault();
-            const id = document.getElementById('catId').value;
-            const formData = new FormData();
-            formData.append('name', document.getElementById('catName').value);
-            formData.append('description', document.getElementById('catDesc').value);
-            
-            const catImageFile = document.getElementById('catImageFile').files[0];
-            if (catImageFile) formData.append('image', catImageFile);
-
-            if (id) formData.append('_method', 'PUT');
-
-            const token = localStorage.getItem('auth_token');
-            const url = id ? `/api/admin/categories/${id}` : '/api/admin/categories';
-
-            try {
-                const response = await fetch(url, {
-                    method: 'POST',
-                    headers: { 'Accept': 'application/json', ...(token ? { 'Authorization': `Bearer ${token}` } : {}) },
-                    body: formData
-                });
-                const result = await response.json();
-                if (response.ok && result.success) {
-                    alert(id ? 'Cập nhật danh mục thành công!' : 'Thêm danh mục thành công!');
-                    bootstrap.Modal.getInstance(document.getElementById('categoryModal')).hide();
-                    loadAdminCategories();
-                    loadCategoryDropdown();
-                } else {
-                    alert('Lỗi: ' + (result.message || JSON.stringify(result.errors || 'Không thể lưu danh mục.')));
-                }
-            } catch (err) {
-                console.error(err);
-                alert('Lỗi kết nối đến máy chủ.');
-            }
-        });
-    }
 });
 
-function getFormattedImageUrl(imgSrc) {
-    if (!imgSrc) return 'https://images.unsplash.com/photo-1526047932273-341f2a7631f9?q=80&w=200';
-    if (imgSrc.startsWith('http')) return imgSrc;
-    if (imgSrc.startsWith('storage/')) return '/' + imgSrc;
-    if (imgSrc.includes('categories/') || imgSrc.startsWith('categories')) {
-        return '/storage/' + (imgSrc.startsWith('/') ? imgSrc.substring(1) : imgSrc);
-    }
-    if (!imgSrc.startsWith('images/')) return '/storage/images/' + imgSrc;
-    return '/storage/' + imgSrc;
+function loadFilteredAdminProducts() {
+    const keyword = (document.getElementById('productSearchInput')?.value || '').trim();
+    const catId = document.getElementById('filterCategory')?.value || '';
+    const statusVal = document.getElementById('filterStatus')?.value || '';
+
+    const params = [];
+    if (keyword) params.push(`search=${encodeURIComponent(keyword)}`);
+    if (catId) params.push(`category_id=${encodeURIComponent(catId)}`);
+    if (statusVal === 'active') params.push('is_active=1');
+    else if (statusVal === 'inactive') params.push('is_active=0');
+    else if (statusVal === 'out_of_stock') params.push('out_of_stock=1');
+
+    loadAdminProducts(params.join('&'));
 }
 
-async function loadAdminProducts(customUrl = '/api/admin/products') {
+async function loadAdminProducts(queryString = '') {
     const tbody = document.getElementById('productsTableBody');
     tbody.innerHTML = `<tr><td colspan="5" class="text-center py-4 text-muted">Đang lọc dữ liệu sản phẩm...</td></tr>`;
     try {
-        const token = localStorage.getItem('auth_token');
-        const response = await fetch(customUrl, {
-            headers: { 'Accept': 'application/json', ...(token ? { 'Authorization': `Bearer ${token}` } : {}) }
-        });
-        const json = await response.json();
-        let resData = json.data || json;
+        const res = await window.apiService.getAdminProducts(queryString);
+        if (!res.ok) {
+            tbody.innerHTML = `<tr><td colspan="5" class="text-center py-4 text-danger">Lỗi tải dữ liệu sản phẩm.</td></tr>`;
+            return;
+        }
+        const json = res.data || {};
+        const resData = json.data || json;
         allProducts = Array.isArray(resData) ? resData : (resData.data || []);
         renderProducts(allProducts);
     } catch (err) {
@@ -496,30 +531,38 @@ function renderProducts(products) {
         tbody.innerHTML = `<tr><td colspan="5" class="text-center py-4 text-muted">Không tìm thấy mẫu hoa phù hợp.</td></tr>`;
         return;
     }
-    let html = '';
-    products.forEach(p => {
-        let formattedPrice = Number(p.price || 0).toLocaleString('vi-VN') + ' đ';
-        let stockQty = Number(p.stock_quantity ?? 0);
-        let catName = p.category ? p.category.name : 'Chưa phân loại';
-        let mainImg = getFormattedImageUrl(p.image);
-        let subImgsHtml = '';
-        if (p.images && Array.isArray(p.images) && p.images.length > 0) {
-            subImgsHtml = '<div class="d-flex gap-1 mt-1 flex-wrap">';
-            p.images.forEach(sub => {
-                let subUrl = typeof sub === 'string' ? getFormattedImageUrl(sub) : getFormattedImageUrl(sub.image_path);
-                subImgsHtml += `<img src="${subUrl}" class="rounded border" style="width: 22px; height: 22px; object-fit: cover;" onerror="this.style.display='none'">`;
-            });
-            subImgsHtml += '</div>';
-        }
-       // Thay thế đoạn code tạo statusBadge cũ bằng đoạn này:
-let isActive = (p.is_active == 1 || p.is_active === true || p.is_active === undefined);
-let statusBadge = isActive 
-    ? `<span class="badge rounded-pill px-3 py-1 mt-1 hover-scale" style="font-size: 10px; font-weight: 600; background-color: #0071FF; color: #ffffff; cursor: pointer;" onclick="toggleProductStatus(${p.id}, 1)" title="Bấm để chuyển sang Ngừng kinh doanh">Đang kinh doanh <i class="fa-solid fa-rotate ms-1"></i></span>` 
-    : `<span class="badge rounded-pill px-3 py-1 mt-1 hover-scale" style="font-size: 10px; font-weight: 600; background-color: #FF3A41; color: #ffffff; cursor: pointer;" onclick="toggleProductStatus(${p.id}, 0)" title="Bấm để chuyển sang Đang kinh doanh">Ngừng kinh doanh <i class="fa-solid fa-rotate ms-1"></i></span>`;
+    tbody.innerHTML = products.map(p => {
+        const promo = getPromotionInfo(p);
+        const priceHtml = promo.active
+            ? `<div>
+                    <span class="price-number fw-bold fs-6 text-danger">${formatMoneyVnd(promo.salePrice)}</span>
+                    <span class="badge rounded-pill bg-danger text-white ms-1" style="font-size: 10px;">-${promo.percent}%</span>
+               </div>
+               <small class="text-decoration-line-through text-muted d-block">${formatMoneyVnd(promo.price)}</small>`
+            : `<span class="price-number fw-bold fs-6 text-dark">${formatMoneyVnd(promo.price)}</span>`;
 
-        let stockBadge = stockQty > 0 ? `<small class="text-muted d-block">Kho: <strong class="text-dark">${stockQty}</strong></small>` : `<small class="text-danger d-block">Kho: <strong>Hết hàng</strong></small>`;
+        const stockQty = Number(p.stock_quantity ?? 0);
+        const catName = p.category ? p.category.name : 'Chưa phân loại';
+        const mainImg = getFormattedImageUrl(p.image);
+
+        const subImgsHtml = (p.images && Array.isArray(p.images) && p.images.length > 0)
+            ? `<div class="d-flex gap-1 mt-1 flex-wrap">${p.images.map(sub => {
+                const subUrl = typeof sub === 'string' ? getFormattedImageUrl(sub) : getFormattedImageUrl(sub.image_path);
+                return `<img src="${subUrl}" class="rounded border" style="width: 22px; height: 22px; object-fit: cover;" onerror="this.style.display='none'">`;
+            }).join('')}</div>`
+            : '';
+
+        const isActive = (p.is_active == 1 || p.is_active === true || p.is_active === undefined);
+        const statusBadge = isActive
+            ? `<span class="badge rounded-pill px-3 py-1 mt-1 hover-scale" style="font-size: 10px; font-weight: 600; background-color: #0071FF; color: #ffffff; cursor: pointer;" onclick="toggleProductStatus(${p.id}, 1)" title="Bấm để chuyển sang Ngừng kinh doanh">Đang kinh doanh <i class="fa-solid fa-rotate ms-1"></i></span>`
+            : `<span class="badge rounded-pill px-3 py-1 mt-1 hover-scale" style="font-size: 10px; font-weight: 600; background-color: #FF3A41; color: #ffffff; cursor: pointer;" onclick="toggleProductStatus(${p.id}, 0)" title="Bấm để chuyển sang Đang kinh doanh">Ngừng kinh doanh <i class="fa-solid fa-rotate ms-1"></i></span>`;
+
+        const stockBadge = stockQty > 0
+            ? `<small class="text-muted d-block">Kho: <strong class="text-dark">${stockQty}</strong></small>`
+            : `<small class="text-danger d-block">Kho: <strong>Hết hàng</strong></small>`;
+
         const productJson = encodeURIComponent(JSON.stringify(p));
-        html += `
+        return `
             <tr>
                 <td class="py-3">
                     <div class="d-flex align-items-center gap-2">
@@ -540,7 +583,7 @@ let statusBadge = isActive
                     </span>
                 </td>
                 <td class="py-3">
-                    <span class="price-number fw-bold fs-6 text-dark">${formattedPrice}</span>
+                    ${priceHtml}
                     ${stockBadge}
                 </td>
                 <td class="text-end py-3">
@@ -555,78 +598,21 @@ let statusBadge = isActive
                 </td>
             </tr>
         `;
-    });
-    tbody.innerHTML = html;
-}
-
-async function loadAdminCategories() {
-    const tbody = document.getElementById('categoriesTableBody');
-    tbody.innerHTML = `<tr><td colspan="5" class="text-center py-4 text-muted">Đang tải danh mục...</td></tr>`;
-    try {
-        const token = localStorage.getItem('auth_token');
-        const response = await fetch('/api/admin/categories', {
-            headers: { 'Accept': 'application/json', ...(token ? { 'Authorization': `Bearer ${token}` } : {}) }
-        });
-        const json = await response.json();
-        const categories = json.data || json;
-        if (categories && categories.length > 0) {
-            let html = '';
-            categories.forEach((cat, index) => {
-                let catImg = getFormattedImageUrl(cat.image);
-                html += `
-                    <tr>
-                        <td>
-                            <div class="position-relative overflow-hidden rounded-3 border shadow-sm" style="width: 45px; height: 45px; border-color: #e5e2de !important;">
-                                <img src="${catImg}" class="w-100 h-100 object-fit-cover" alt="Danh mục" onerror="this.src='https://images.unsplash.com/photo-1561181286-d3fee7d55364?q=80&w=200'">
-                            </div>
-                        </td>
-                        <td><strong class="text-dark">#${index + 1}</strong></td>
-                        <td><strong class="text-dark">${cat.name}</strong></td>
-                        <td class="small text-muted">${cat.description || 'Không có mô tả'}</td>
-                        <td class="text-end">
-                            <div class="d-flex justify-content-end gap-1">
-                                <button class="btn btn-sm btn-outline-primary px-3 rounded-pill" data-bs-toggle="modal" data-bs-target="#categoryModal" onclick='editCategory(${cat.id}, ${JSON.stringify(cat.name)}, ${JSON.stringify(cat.description || "")})'>
-                                    <i class="fa-solid fa-pen-to-square me-1"></i> Sửa
-                                </button>
-                                <button onclick="deleteCategory(${cat.id})" class="btn btn-sm btn-outline-danger px-3 rounded-pill">
-                                    <i class="fa-solid fa-trash me-1"></i> Xóa
-                                </button>
-                            </div>
-                        </td>
-                    </tr>
-                `;
-            });
-            tbody.innerHTML = html;
-        } else {
-            tbody.innerHTML = `<tr><td colspan="5" class="text-center py-4 text-muted">Chưa có danh mục nào.</td></tr>`;
-        }
-    } catch (err) {
-        console.error(err);
-        tbody.innerHTML = `<tr><td colspan="5" class="text-center py-4 text-danger">Lỗi kết nối tải danh mục.</td></tr>`;
-    }
+    }).join('');
 }
 
 async function loadCategoryDropdown() {
     const select = document.getElementById('prodCat');
     const filterSelect = document.getElementById('filterCategory');
     try {
-        const token = localStorage.getItem('auth_token');
-        const response = await fetch('/api/admin/categories', {
-            headers: { 'Accept': 'application/json', ...(token ? { 'Authorization': `Bearer ${token}` } : {}) }
-        });
-        const json = await response.json();
+        const res = await window.apiService.getAdminCategories();
+        const json = res.data || {};
         const catRes = json.data || json;
         allCategories = Array.isArray(catRes) ? catRes : (catRes.data || []);
-        let options = '<option value="">-- Chọn danh mục --</option>';
-        let filterOptions = '<option value="">Lọc theo danh mục</option>';
-        if (Array.isArray(allCategories) && allCategories.length > 0) {
-            allCategories.forEach(cat => {
-                options += `<option value="${cat.id}">${cat.name}</option>`;
-                filterOptions += `<option value="${cat.id}">${cat.name}</option>`;
-            });
-        }
-        if (select) select.innerHTML = options;
-        if (filterSelect) filterSelect.innerHTML = filterOptions;
+
+        const catItems = allCategories.map(cat => `<option value="${cat.id}">${cat.name}</option>`).join('');
+        if (select) select.innerHTML = '<option value="">-- Chọn danh mục --</option>' + catItems;
+        if (filterSelect) filterSelect.innerHTML = '<option value="">Lọc theo danh mục</option>' + catItems;
     } catch (err) {
         console.error('Lỗi tải dropdown danh mục Admin:', err);
         allCategories = [];
@@ -636,83 +622,101 @@ async function loadCategoryDropdown() {
 function resetProductForm() {
     document.getElementById('prodModalTitle').innerText = 'Thêm Mẫu Hoa Mới';
     document.getElementById('productApiForm').reset();
-    document.getElementById('prodId').value = '';
-    document.getElementById('prodStatus').value = '1';
+    const idEl = document.getElementById('prodId');
+    idEl.value = '';
+    delete idEl.dataset.hasMainImage;
+
     document.getElementById('prodStock').value = '20';
-    
+    document.getElementById('prodPromoEnabled').checked = false;
+    document.getElementById('prodSalePrice').value = '';
+    updatePromoPreview();
+
+    const reqMark = document.getElementById('mainImgRequiredMark');
+    if (reqMark) reqMark.classList.remove('d-none');
+
+    pendingSubFiles = [];
+    renderNewSubImagesPreview();
+
     const mainImgPreview = document.getElementById('currentMainImgPreview');
-    if (mainImgPreview) mainImgPreview.src = 'https://images.unsplash.com/photo-1561181286-d3fee7d55364?q=80&w=200';
-    
+    if (mainImgPreview) mainImgPreview.src = DEFAULT_IMG;
+
     const subList = document.getElementById('existingSubImagesList');
     if (subList) subList.innerHTML = `<span class="text-muted small fst-italic">Chưa có ảnh phụ nào cho sản phẩm này.</span>`;
 }
 
 function editProductFromObj(encodedJson) {
     const p = JSON.parse(decodeURIComponent(encodedJson));
-    
+
+    const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
     const titleEl = document.getElementById('prodModalTitle');
     if (titleEl) titleEl.innerText = 'Chỉnh Sửa Mẫu Hoa #' + p.id;
-    
+
     const idEl = document.getElementById('prodId');
-    if (idEl) idEl.value = p.id;
-    
-    const nameEl = document.getElementById('prodName');
-    if (nameEl) nameEl.value = p.name || '';
-    
-    const catEl = document.getElementById('prodCat');
-    if (catEl) catEl.value = p.category_id || '';
-    
-    const priceEl = document.getElementById('prodPrice');
-    if (priceEl) priceEl.value = p.price || 0;
-    
-    const stockEl = document.getElementById('prodStock');
-    if (stockEl) stockEl.value = p.stock_quantity ?? 0;
-    
-    const primaryFlowerEl = document.getElementById('prodPrimaryFlower');
-    if (primaryFlowerEl) primaryFlowerEl.value = p.primary_flower || '';
-    
-    const styleEl = document.getElementById('prodStyle');
-    if (styleEl) styleEl.value = p.style || '';
-    
-    const descEl = document.getElementById('prodDesc');
-    if (descEl) descEl.value = p.details || '';
-    
-    let activeVal = 1;
-    if (p.is_active === false || p.is_active === 0 || p.is_active === '0') {
-        activeVal = 0;
-    }
-    const statusEl = document.getElementById('prodStatus');
-    if (statusEl) statusEl.value = activeVal;
-    
-    const imgFileEl = document.getElementById('prodImageFile');
-    if (imgFileEl) imgFileEl.value = '';
-    
-    const subFilesEl = document.getElementById('prodSubImagesFiles');
-    if (subFilesEl) subFilesEl.value = '';
-    
-    // Hiển thị ảnh chính hiện tại
-    const mainImgPreview = document.getElementById('currentMainImgPreview');
-    if (mainImgPreview) {
-        mainImgPreview.src = p.image ? getFormattedImageUrl(p.image) : 'https://images.unsplash.com/photo-1561181286-d3fee7d55364?q=80&w=200';
+    if (idEl) {
+        idEl.value = p.id;
+        if (p.image) idEl.dataset.hasMainImage = '1';
+        else delete idEl.dataset.hasMainImage;
     }
 
-    // Hiển thị danh sách ảnh phụ cũ
+    const reqMark = document.getElementById('mainImgRequiredMark');
+    if (reqMark) reqMark.classList.toggle('d-none', !!p.image);
+
+    setVal('prodName', p.name || '');
+    setVal('prodCat', p.category_id || '');
+    setVal('prodOccasion', p.occasion || '');
+    setVal('prodPrice', p.price || 0);
+    setVal('prodStock', p.stock_quantity ?? 0);
+    setVal('prodPrimaryFlower', p.primary_flower || '');
+    setVal('prodStyle', p.style || '');
+    setVal('prodDesc', p.details || '');
+    setVal('prodImageFile', '');
+    setVal('prodSubImagesFiles', '');
+
+    const promo = getPromotionInfo(p);
+    const promoToggle = document.getElementById('prodPromoEnabled');
+    if (promoToggle) promoToggle.checked = promo.active;
+    setVal('prodSalePrice', promo.active ? promo.salePrice : '');
+    updatePromoPreview();
+
+    pendingSubFiles = [];
+    renderNewSubImagesPreview();
+
+    const mainImgPreview = document.getElementById('currentMainImgPreview');
+    if (mainImgPreview) {
+        mainImgPreview.src = p.image ? getFormattedImageUrl(p.image) : DEFAULT_IMG;
+    }
+
     const subList = document.getElementById('existingSubImagesList');
     if (subList) {
         subList.innerHTML = '';
         const imagesList = p.images || p.product_images || [];
         if (Array.isArray(imagesList) && imagesList.length > 0) {
             imagesList.forEach(sub => {
-                let subId = sub.id;
-                let subPath = sub.image_path || sub;
-                let subUrl = getFormattedImageUrl(subPath);
-let itemDiv = document.createElement('div');
-itemDiv.className = 'position-relative d-flex flex-column align-items-center p-1';
-itemDiv.style.width = '80px';
-itemDiv.innerHTML = `
-    <img src="${subUrl}" class="rounded-3 shadow-sm mb-1 hover-scale" style="width: 70px; height: 50px; object-fit: cover; cursor: pointer; transition: transform 0.2s;" onclick="confirmSetMainImage('${subPath}')" title="Bấm vào ảnh để chọn làm ảnh chính" onerror="this.src='https://images.unsplash.com/photo-1561181286-d3fee7d55364?q=80&w=200'">
-    <button type="button" class="btn btn-sm btn-outline-danger w-100 py-0 border-0 text-danger bg-transparent" style="font-size: 11px;" onclick="deleteSubImage(${subId}, this)" title="Xóa ảnh này">Xóa</button>
-`;
+                const subId = sub.id;
+                const subPath = sub.image_path || sub;
+                const subUrl = getFormattedImageUrl(subPath);
+
+                const itemDiv = document.createElement('div');
+                itemDiv.className = 'position-relative d-flex flex-column align-items-center p-1';
+                itemDiv.style.width = '80px';
+
+                const img = document.createElement('img');
+                img.src = subUrl;
+                img.className = 'rounded-3 shadow-sm mb-1 hover-scale';
+                img.style.cssText = 'width: 70px; height: 50px; object-fit: cover; cursor: pointer; transition: transform 0.2s;';
+                img.title = 'Bấm vào ảnh để chọn làm ảnh chính';
+                img.addEventListener('click', () => confirmSetMainImage(subPath));
+                img.addEventListener('error', () => { img.src = DEFAULT_IMG; });
+
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.className = 'btn btn-sm btn-outline-danger w-100 py-0 border-0 text-danger bg-transparent';
+                delBtn.style.fontSize = '11px';
+                delBtn.title = 'Xóa ảnh này';
+                delBtn.textContent = 'Xóa';
+                delBtn.addEventListener('click', () => deleteSubImage(subId, delBtn));
+
+                itemDiv.append(img, delBtn);
                 subList.appendChild(itemDiv);
             });
         } else {
@@ -729,16 +733,12 @@ function confirmSetMainImage(imagePath) {
 
 async function deleteSubImage(subImageId, btnElement) {
     if (!confirm('Bạn có chắc muốn xóa ảnh phụ này?')) return;
-    const token = localStorage.getItem('auth_token');
     try {
-        const response = await fetch(`/api/admin/product-images/${subImageId}`, {
-            method: 'DELETE',
-            headers: { 'Accept': 'application/json', ...(token ? { 'Authorization': `Bearer ${token}` } : {}) }
-        });
-        if (response.ok) {
-            btnElement.closest('div.position-relative').remove();
+        const res = await window.apiService.deleteSubImage(subImageId);
+        if (res.ok) {
+            btnElement.closest('div.position-relative')?.remove();
             alert('Đã xóa ảnh phụ!');
-            loadAdminProducts();
+            loadFilteredAdminProducts();
         } else {
             alert('Không thể xóa ảnh phụ này.');
         }
@@ -751,22 +751,14 @@ async function deleteSubImage(subImageId, btnElement) {
 async function setMainImageFromSub(imagePath) {
     const productId = document.getElementById('prodId').value;
     if (!productId) return;
-    const token = localStorage.getItem('auth_token');
-    const formData = new FormData();
-    formData.append('_method', 'PUT');
-    formData.append('main_image_path', imagePath);
     try {
-        const response = await fetch(`/api/admin/products/${productId}/set-main-image`, {
-            method: 'POST',
-            headers: { 'Accept': 'application/json', ...(token ? { 'Authorization': `Bearer ${token}` } : {}) },
-            body: formData
-        });
-        const result = await response.json();
-        if (response.ok && result.success) {
+        const res = await window.apiService.setMainImage(productId, imagePath);
+        const result = res.data || {};
+        if (res.ok && result.success !== false) {
             alert('Đã đổi ảnh đại diện chính thành công!');
             const mainImgPreview = document.getElementById('currentMainImgPreview');
             if (mainImgPreview) mainImgPreview.src = getFormattedImageUrl(imagePath);
-            loadAdminProducts();
+            loadFilteredAdminProducts();
         } else {
             alert(result.message || 'Không thể đổi ảnh chính.');
         }
@@ -776,105 +768,41 @@ async function setMainImageFromSub(imagePath) {
 }
 
 async function deleteProduct(id) {
-    if (confirm('Bạn có chắc chắn muốn xóa mẫu hoa này khỏi hệ thống?')) {
-        const token = localStorage.getItem('auth_token');
-        try {
-            const response = await fetch(`/api/admin/products/${id}`, {
-                method: 'DELETE',
-                headers: { 
-                    'Accept': 'application/json', 
-                    ...(token ? { 'Authorization': `Bearer ${token}` } : {}) 
-                }
-            });
-            const result = await response.json();
-            if (response.ok && result.success) {
-                alert('Xóa sản phẩm thành công!');
-                loadAdminProducts();
-            } else {
-                // In ra thông lỗi thực tế trả về từ Controller
-                alert('Không thể xóa: ' + (result.message || 'Lỗi không xác định'));
-            }
-        } catch (err) {
-            console.error(err);
-            alert('Lỗi kết nối máy chủ khi xóa sản phẩm.');
+    if (!confirm('Bạn có chắc chắn muốn xóa mẫu hoa này khỏi hệ thống?')) return;
+    try {
+        const res = await window.apiService.deleteProduct(id);
+        const result = res.data || {};
+        if (res.ok && result.success !== false) {
+            alert('Xóa sản phẩm thành công!');
+            loadFilteredAdminProducts();
+        } else {
+            alert('Không thể xóa: ' + (result.message || 'Lỗi không xác định'));
         }
-    }
-}
-
-function resetCategoryForm() {
-    document.getElementById('catModalTitle').innerText = 'Thêm Danh Mục Mới';
-    document.getElementById('categoryApiForm').reset();
-    document.getElementById('catId').value = '';
-    document.getElementById('catImageFile').value = '';
-}
-
-function editCategory(id, name, description) {
-    document.getElementById('catModalTitle').innerText = 'Chỉnh Sửa Danh Mục #' + id;
-    document.getElementById('catId').value = id;
-    document.getElementById('catName').value = name;
-    document.getElementById('catDesc').value = description;
-    document.getElementById('catImageFile').value = '';
-}
-
-async function deleteCategory(id) {
-    if (confirm('Bạn có chắc chắn muốn xóa danh mục này?')) {
-        const token = localStorage.getItem('auth_token');
-        try {
-            const response = await fetch(`/api/admin/categories/${id}`, {
-                method: 'DELETE',
-                headers: { 'Accept': 'application/json', ...(token ? { 'Authorization': `Bearer ${token}` } : {}) }
-            });
-            if (response.ok) {
-                alert('Xóa danh mục thành công!');
-                loadAdminCategories();
-                loadCategoryDropdown();
-            } else {
-                alert('Lỗi khi xóa danh mục.');
-            }
-        } catch (err) {
-            console.error(err);
-            alert('Không thể xóa danh mục này vì có thể đang chứa sản phẩm liên quan.');
-        }
+    } catch (err) {
+        console.error(err);
+        alert('Lỗi kết nối máy chủ khi xóa sản phẩm.');
     }
 }
 
 function clearProductFilters() {
-    const searchInput = document.getElementById('productSearchInput');
-    const filterCategory = document.getElementById('filterCategory');
-    const filterStatus = document.getElementById('filterStatus');
-    if (searchInput) searchInput.value = '';
-    if (filterCategory) filterCategory.value = '';
-    if (filterStatus) filterStatus.value = '';
+    ['productSearchInput', 'filterCategory', 'filterStatus'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+    });
     loadAdminProducts();
 }
 
-// Hàm chuyển đổi nhanh trạng thái Đang / Ngừng kinh doanh trực tiếp trên bảng
 async function toggleProductStatus(id, currentStatus) {
     const newStatus = currentStatus == 1 ? 0 : 1;
-    const token = localStorage.getItem('auth_token');
-    
     const formData = new FormData();
     formData.append('_method', 'PUT');
     formData.append('is_active', newStatus);
 
     try {
-        const response = await fetch(`/api/admin/products/${id}`, {
-            method: 'POST', // Laravel nhận _method = PUT qua POST
-            headers: { 
-                'Accept': 'application/json', 
-                ...(token ? { 'Authorization': `Bearer ${token}` } : {}) 
-            },
-            body: formData
-        });
-
-        const result = await response.json();
-        if (response.ok && result.success) {
-            // Tải lại bảng sản phẩm và giữ nguyên bộ lọc hiện tại
-            if (typeof loadFilteredAdminProducts === 'function') {
-                loadFilteredAdminProducts();
-            } else {
-                loadAdminProducts();
-            }
+        const res = await window.apiService.updateProduct(id, formData);
+        const result = res.data || {};
+        if (res.ok && result.success !== false) {
+            loadFilteredAdminProducts();
         } else {
             alert('Không thể đổi trạng thái: ' + (result.message || 'Lỗi không xác định'));
         }

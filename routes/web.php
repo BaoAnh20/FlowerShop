@@ -4,10 +4,15 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Http\Request;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\Api\User\CartController;
+use App\Http\Controllers\Api\User\CheckoutController;
+use App\Http\Controllers\Api\User\OrderController; // Đảm bảo đã import Controller xử lý đơn hàng
+use App\Models\Order;
+use App\Models\Product;
+
 // --- 1. FE USER ---
 Route::get('/', [HomeController::class, 'index'])->name('home');
 
-// Quên mật khẩu {{ route('password.request') }} 4 trang Login
+// Quên mật khẩu
 Route::get('/forgot-password', function () {
     return view('auth.forgot-password');
 })->name('password.request');
@@ -17,32 +22,52 @@ Route::get('/products', function () {
     return view('products.index');
 })->name('products.index');
 
-Route::get('/product/{id}', function ($id) {
+Route::get('/product-cards', function (Request $request) {
+    $validated = $request->validate([
+        'ids' => ['required', 'array', 'min:1', 'max:50'],
+        'ids.*' => ['required', 'integer', 'distinct'],
+        'group_by_category' => ['sometimes', 'boolean'],
+    ]);
+
+    $productsById = Product::with('category')
+        ->where('is_active', true)
+        ->whereIn('id', $validated['ids'])
+        ->get()
+        ->keyBy('id');
+
+    $products = collect($validated['ids'])
+        ->map(fn ($id) => $productsById->get($id))
+        ->filter()
+        ->values();
+
+    return view('products._cards', [
+        'products' => $products,
+        'groupByCategory' => $request->boolean('group_by_category'),
+    ]);
+})->name('products.cards');
+
+Route::get('/products/{id}', function ($id) {
     return view('products.show', ['id' => $id]);
-})->name('products.show');
+})->name('products.detail');
 
+Route::get('/product/{id}', function ($id) {
+    return redirect('/products/' . $id);
+});
 
-
-// --- xử lý Hồ sơ cá nhân (Profile) ---
+// --- Xử lý Hồ sơ cá nhân (Profile) ---
 Route::get('/profile', function () {
     return view('profile.index');
 })->name('profile.index');
 
 Route::put('/profile', function (Request $request) {
-    // Xử lý cập nhật thông tin cá nhân (Tên,...)
     return redirect()->route('profile.index')->with('success', 'Cập nhật thông tin cá nhân thành công!');
 })->name('profile.update');
 
 Route::put('/profile/password', function (Request $request) {
-    // Xử lý đổi mật khẩu
     return redirect()->route('profile.index')->with('success', 'Đổi mật khẩu thành công!');
 })->name('profile.password.update');
 
-
-
-
-
-// --- GIỎ HÀNG & THANH TOÁN 
+// --- GIỎ HÀNG & THANH TOÁN ---
 Route::get('/cart', [CartController::class, 'index'])->name('cart.index');
 Route::post('/cart/add/{id?}', [CartController::class, 'store'])->name('cart.add');
 Route::patch('/cart/update/{id}', [CartController::class, 'update'])->name('cart.update');
@@ -50,30 +75,31 @@ Route::delete('/cart/remove/{id}', [CartController::class, 'destroy'])->name('ca
 
 // Xử lý đặt hàng
 Route::post('/orders/store', [CartController::class, 'storeOrder'])->name('orders.store');
+Route::get('/checkout', [CheckoutController::class, 'index'])->name('checkout.index');
+Route::view('/checkout/payment', 'checkout.payment')->name('checkout.payment');
+// --- QUẢN LÝ ĐƠN HÀNG (TỐI ƯU THEO HỆ THỐNG THẬT) ---
+// 1. Route chung /orders: Tự động phân luồng User (Danh sách đơn hàng) hay Guest (Trang tra cứu)
+Route::get('/orders', [OrderController::class, 'handleOrdersRoute'])->name('orders.index');
 
-
-
-Route::get('/checkout', function (Request $request) {
-    return view('checkout.index', ['product_id' => $request->query('product_id', 1)]);
-})->name('checkout.index');
-
-Route::post('/checkout/store', function (Request $request) {
-    session(['cart_count' => 0]);
-    return redirect()->route('home')->with('success', 'Cảm ơn bạn đã đặt hàng! BAFlorist sẽ liên hệ giao hoa sớm nhất.');
-})->name('checkout.store');
-
-Route::get('/orders', function () {
-    return view('orders.index', ['orders' => []]);
-})->name('orders.index');
-
+// 2. Route tra cứu đơn hàng riêng biệt cho khách vãng lai
 Route::get('/orders/lookup', function () {
-    return view('orders.lookup'); 
+    return view('orders.lookup');
 })->name('orders.lookup');
 
+// 3. Xem chi tiết đơn hàng theo ID
+// Mở routes/web.php và sửa lại route này:
 Route::get('/orders/{id}', function ($id) {
     return view('orders.show', ['id' => $id]);
 })->name('orders.show');
 
+
+
+
+Route::post('/orders/{id}/reorder', [\App\Http\Controllers\Api\User\CartController::class, 'reorder'])
+    ->name('orders.reorder');
+
+
+// --- XÁC THỰC & KHÁC ---
 Route::get('/login', function () {
     return view('auth.login');
 })->name('login');
@@ -109,7 +135,6 @@ Route::get('/chinh-sach-doi-tra', function () {
 
 // --- 2. FE ADMIN ---
 Route::prefix('admin')->name('admin.')->group(function () {
-    
     Route::get('/login', function () {
         return view('auth.login');
     })->name('login');
@@ -139,7 +164,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
     })->name('categories.store');
 
     Route::put('/categories/{id}', function (Request $request, $id) {
-        return redirect()->route('admin.categories.index')->with('success', 'Cập nhật danh mục thành công!');
+        return redirect()->route('admin.categories.index')->name('categories.index')->with('success', 'Cập nhật danh mục thành công!');
     })->name('categories.update');
 
     Route::delete('/categories/{id}', function ($id) {
@@ -147,33 +172,27 @@ Route::prefix('admin')->name('admin.')->group(function () {
     })->name('categories.destroy');
 
     // QUẢN LÝ SẢN PHẨM ADMIN
+// QUẢN LÝ SẢN PHẨM & DANH MỤC ADMIN
     Route::get('/products', function () {
         return view('admin.products.index');
     })->name('products.index');
 
-    Route::post('/products', function (Request $request) {
-        return redirect()->route('admin.products.index')->with('success', 'Thêm mẫu hoa thành công!');
-    })->name('products.store');
+    Route::get('/products/categories', function () {
+        return view('admin.products.categories');
+    })->name('products.categories');
 
-    Route::put('/products/{id}', function (Request $request, $id) {
-        return redirect()->route('admin.products.index')->with('success', 'Cập nhật mẫu hoa thành công!');
-    })->name('products.update');
-
-    Route::delete('/products/{id}', function ($id) {
-        return redirect()->route('admin.products.index')->with('success', 'Đã xóa mẫu hoa!');
-    })->name('products.destroy');
-
+    // QUẢN LÝ ĐƠN HÀNG ADMIN
     Route::get('/orders', function () {
         return view('admin.orders.index');
     })->name('orders.index');
 
     Route::get('/orders/{id}', function ($id) {
-        return view('admin.orders.show', ['id' => $id]);
+        $order = Order::with('orderItems.product', 'user', 'payments')->findOrFail($id);
+        return view('admin.orders.show', compact('order'));
     })->name('orders.show');
 
-    Route::patch('/orders/{id}/status', function (Request $request, $id) {
-        return redirect()->back()->with('success', 'Đã cập nhật trạng thái đơn hàng!');
-    })->name('orders.update_status');
+    Route::patch('/orders/{id}/status', [\App\Http\Controllers\Api\Admin\OrderController::class, 'updateStatus'])
+        ->name('orders.update_status');
 
     Route::get('/users', function () {
         return view('admin.users.index');

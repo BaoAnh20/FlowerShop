@@ -35,4 +35,18 @@ return [
         ],
     ],
 
+    'gemini' => [
+    'api_key'         => env('GEMINI_API_KEY'),
+    'chat_model'      => env('GEMINI_CHAT_MODEL', 'gemini-2.5-flash'),
+    'embedding_model' => env('GEMINI_EMBEDDING_MODEL', 'gemini-embedding-001'),
+],
+
+// upload img
+'cloudinary' => [
+    'cloud_name' => env('CLOUDINARY_CLOUD_NAME', ''),
+    'api_key'    => env('CLOUDINARY_API_KEY', ''),
+    'api_secret' => env('CLOUDINARY_API_SECRET', ''),
+],
+
+
 ];
