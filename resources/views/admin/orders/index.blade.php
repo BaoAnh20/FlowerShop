@@ -59,13 +59,10 @@
         padding-right: 10px !important;
     }
     #orderCodeSearchInput.order-search-input {
-        width: 150px;
+        width: 190px;
     }
     #customerSearchInput.order-search-input {
-        width: 145px;
-    }
-    #emailSearchInput.order-search-input {
-        width: 165px;
+        width: 190px;
     }
     .order-date-input {
         width: 126px;
@@ -198,14 +195,6 @@
                        oninput="onCustomerSearchInput(this.value)">
             </div>
 
-            <div class="position-relative d-flex align-items-center">
-                <i class="fa-regular fa-envelope text-muted position-absolute" style="left: 10px; font-size: 0.68rem; pointer-events: none;"></i>
-                <input type="email"
-                       id="emailSearchInput"
-                       class="form-control rounded-pill order-control-input order-search-input"
-                       placeholder="Email khách..."
-                       oninput="onEmailSearchInput(this.value)">
-            </div>
         </div>
 
         <div class="d-flex align-items-center gap-1.5 flex-wrap">
@@ -227,7 +216,6 @@
                 <tr class="text-uppercase">
                     <th>MÃ ĐƠN</th>
                     <th>NGƯỜI ĐẶT</th>
-                    <th>NGƯỜI NHẬN</th>
                     <th>THỜI GIAN GIAO</th>
                     <th>TỔNG TIỀN</th>
                     <th>THANH TOÁN</th>
@@ -237,7 +225,7 @@
             </thead>
             <tbody id="adminOrdersTableBody">
                 <tr>
-                    <td colspan="8" class="text-center py-4 text-muted small">
+                    <td colspan="7" class="text-center py-4 text-muted small">
                         <i class="fa-solid fa-spinner fa-spin me-2"></i>Đang tải danh sách đơn hàng...
                     </td>
                 </tr>
@@ -272,7 +260,6 @@
         period: '',
         exactDate: '',
         search: '',
-        email: '',
         page: 1
     };
 
@@ -374,15 +361,6 @@
         }, 250);
     };
 
-    window.onEmailSearchInput = function(value) {
-        filterState.email = (value || '').trim();
-        filterState.page = 1;
-        clearTimeout(searchDebounceTimer);
-        searchDebounceTimer = setTimeout(() => {
-            loadAdminOrders();
-        }, 250);
-    };
-
     window.goToOrderPage = function(page) {
         if (page < 1 || page > paginationMeta.last_page || page === filterState.page) return;
         filterState.page = page;
@@ -396,17 +374,14 @@
         filterState.period = '';
         filterState.exactDate = '';
         filterState.search = '';
-        filterState.email = '';
         filterState.page = 1;
 
         const codeInput = document.getElementById('orderCodeSearchInput');
         const dateInput = document.getElementById('filterDateInput');
         const searchInput = document.getElementById('customerSearchInput');
-        const emailInput = document.getElementById('emailSearchInput');
         if (codeInput) codeInput.value = '';
         if (dateInput) dateInput.value = '';
         if (searchInput) searchInput.value = '';
-        if (emailInput) emailInput.value = '';
 
         syncAllFilterButtons();
         loadAdminOrders();
@@ -469,7 +444,7 @@
         const tbody = document.getElementById('adminOrdersTableBody');
 
         if (!orders || orders.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="8" class="text-center py-4 text-muted small">Không có đơn hàng nào khớp với bộ lọc hiện tại.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="7" class="text-center py-4 text-muted small">Không có đơn hàng nào khớp với bộ lọc hiện tại.</td></tr>`;
             renderPagination();
             return;
         }
@@ -478,11 +453,6 @@
             const senderName = escapeHtml(order.sender_name || (order.user ? order.user.name : 'Khách vãng lai'));
             const senderPhone = escapeHtml(order.sender_phone || order.phone || (order.user ? order.user.phone : ''));
             const senderEmail = escapeHtml(order.email || (order.user ? order.user.email : ''));
-            const isGuest = !order.user_id
-                ? `<span class="badge bg-secondary-subtle text-secondary ms-1" style="font-size: 0.64rem;">Guest</span>`
-                : '';
-            const recipientName = escapeHtml(order.recipient_name || order.name || '');
-            const recipientPhone = escapeHtml(order.recipient_phone || '');
             const deliveryTime = escapeHtml(formatDeliveryTime(order));
             const totalPrice = Number(order.total_price || 0).toLocaleString('vi-VN') + ' đ';
             const currentBg = STATUS_COLORS[order.order_status] || '#6b7280';
@@ -496,14 +466,10 @@
                     <td><strong class="text-dark">#${escapeHtml(order.order_code)}</strong></td>
                     <td>
                         <div class="d-flex align-items-center flex-wrap">
-                            <span class="fw-semibold text-dark">${senderName}</span>${isGuest}
+                            <span class="fw-semibold text-dark">${senderName}</span>
                         </div>
                         ${senderPhone ? `<div class="text-muted" style="font-size: 0.73rem;">${senderPhone}</div>` : ''}
                         ${senderEmail ? `<div class="text-muted" style="font-size: 0.7rem;">${senderEmail}</div>` : ''}
-                    </td>
-                    <td>
-                        <div class="fw-semibold text-dark">${recipientName}</div>
-                        ${recipientPhone ? `<div class="text-muted" style="font-size: 0.73rem;">${recipientPhone}</div>` : ''}
                     </td>
                     <td><span class="text-muted small fw-medium">${deliveryTime}</span></td>
                     <td><span class="price-number fw-bold text-dark">${totalPrice}</span></td>
@@ -559,7 +525,7 @@
 
     async function loadAdminOrders() {
         const tbody = document.getElementById('adminOrdersTableBody');
-        tbody.innerHTML = `<tr><td colspan="8" class="text-center py-4 text-muted small"><i class="fa-solid fa-spinner fa-spin me-2"></i>Đang tải dữ liệu đơn hàng...</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" class="text-center py-4 text-muted small"><i class="fa-solid fa-spinner fa-spin me-2"></i>Đang tải dữ liệu đơn hàng...</td></tr>`;
 
         try {
             const response = await getApiService().getAdminOrders(filterState);
@@ -577,17 +543,18 @@
 
                 renderOrdersTable(liveOrders);
             } else {
-                tbody.innerHTML = `<tr><td colspan="8" class="text-center py-4 text-danger small">Không thể tải dữ liệu đơn hàng từ máy chủ.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="7" class="text-center py-4 text-danger small">Không thể tải dữ liệu đơn hàng từ máy chủ.</td></tr>`;
             }
         } catch (error) {
             console.error('Lỗi khi tải danh sách đơn hàng:', error);
-            tbody.innerHTML = `<tr><td colspan="8" class="text-center py-4 text-danger small">Lỗi kết nối hoặc window.apiService chưa sẵn sàng.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="7" class="text-center py-4 text-danger small">Lỗi kết nối hoặc window.apiService chưa sẵn sàng.</td></tr>`;
         }
     }
 
     document.addEventListener('DOMContentLoaded', () => {
         syncAllFilterButtons();
         loadAdminOrders();
+        window.setInterval(loadAdminOrders, 10000);
     });
 </script>
 @endpush

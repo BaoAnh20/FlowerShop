@@ -13,6 +13,7 @@ class OrderController extends Controller
     {
         try {
             $query = Order::with(['user', 'orderItems.product', 'payments']);
+            $query->whereNotNull('user_id');
 
             // 1. Lọc theo trạng thái đơn hàng (?status=pending...)
             if ($request->filled('status') &&$request->input('status') !== 'all') {
@@ -39,17 +40,16 @@ if ($codeKeyword !== '') {
 // 4. Tìm theo tên/SĐT người đặt hoặc người nhận (?search=...)
 $searchKeyword = trim((string) $request->input('search', ''));
 if ($searchKeyword !== '') {
-    $normalizedSearch = ltrim($searchKeyword, '#');
+    $normalizedSearch = preg_replace('/\s+/', '', trim($searchKeyword));
     $query->where(function ($q) use ($searchKeyword, $normalizedSearch) {
-        $q->where('order_code', 'ILIKE', "%{$normalizedSearch}%")
-            ->orWhere('name', 'ILIKE', "%{$searchKeyword}%")
-            ->orWhere('phone', 'ILIKE', "%{$searchKeyword}%")
-            ->orWhere('sender_name', 'ILIKE', "%{$searchKeyword}%")
-            ->orWhere('sender_phone', 'ILIKE', "%{$searchKeyword}%")
-            ->orWhere('recipient_name', 'ILIKE', "%{$searchKeyword}%")
-            ->orWhere('recipient_phone', 'ILIKE', "%{$searchKeyword}%")
+        $namePrefix = "{$searchKeyword}%";
+
+        $q->where('sender_name', 'ILIKE', $namePrefix)
+            ->orWhere('name', 'ILIKE', $namePrefix)
+            ->orWhere('sender_phone', 'ILIKE', "%{$normalizedSearch}%")
+            ->orWhere('phone', 'ILIKE', "%{$normalizedSearch}%")
             ->orWhereHas('user', function ($uq) use ($searchKeyword) {
-                $uq->where('name', 'ILIKE', "%{$searchKeyword}%")
+                $uq->where('name', 'ILIKE', "{$searchKeyword}%")
                     ->orWhere('phone', 'ILIKE', "%{$searchKeyword}%");
             });
     });

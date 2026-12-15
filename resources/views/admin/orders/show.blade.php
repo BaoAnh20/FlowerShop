@@ -364,6 +364,7 @@
 
     document.addEventListener('DOMContentLoaded', () => {
         refreshOrderDetail();
+        window.setInterval(refreshOrderDetail, 10000);
     });
 </script>
 @endpush

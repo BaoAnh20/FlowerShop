@@ -66,21 +66,67 @@ class CartController extends Controller
         return view('cart.index', compact('cartItems')); 
     } 
 
+    public function popup(Request $request)
+    {
+        $cartItems = $this->getCartQuery()
+            ->with('product')
+            ->get()
+            ->filter(function ($item) {
+                $product = $item->product ?? null;
+                if (!$product) return false;
+                if (isset($product->status) && $product->status === 'inactive') return false;
+                if (isset($product->is_active) && $product->is_active == 0) return false;
+                return true;
+            })
+            ->values();
+
+        $cartCount = $cartItems->sum('quantity');
+        $html = view('components.cart-offcanvas-body', compact('cartItems'))->render();
+
+        if ($request->wantsJson() || $request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'cart_count' => $cartCount,
+                'html' => $html,
+            ]);
+        }
+
+        return $html;
+    }
+
     /** 
      * Thêm sản phẩm vào giỏ hàng (Hỗ trợ gọi từ trang chi tiết / danh sách sản phẩm). 
      */ 
     public function store(Request $request, $id = null) 
     { 
+        $authenticatedUser = Auth::user() ?? $request->user('sanctum');
+        if (!$authenticatedUser) {
+            if ($request->wantsJson() || $request->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Cần đăng nhập trước khi thêm sản phẩm vào giỏ hàng.',
+                    'login_required' => true,
+                ], 401);
+            }
+            return redirect()->route('login')->with('error', 'Cần đăng nhập trước khi thêm sản phẩm vào giỏ hàng.');
+        }
+
         $productId = $id ?? $request->input('product_id'); 
         $quantity = (int) $request->input('quantity', 1); 
         $product = Product::findOrFail($productId); 
 
         // Kiểm tra tồn kho 
         if ($product->stock_quantity < $quantity) { 
+            if ($request->wantsJson() || $request->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Số lượng sản phẩm trong kho không đủ!',
+                ], 422);
+            }
             return redirect()->back()->with('error', 'Số lượng sản phẩm trong kho không đủ!'); 
         } 
 
-        $userId = Auth::check() ? Auth::id() : null; 
+        $userId = $authenticatedUser->id;
         $sessionId = Auth::check() ? null : session()->get('cart_session_id'); 
 
         if (!$userId && !$sessionId) { 
@@ -101,6 +147,12 @@ class CartController extends Controller
         if ($cartItem) { 
             $newQuantity = $cartItem->quantity + $quantity; 
             if ($product->stock_quantity < $newQuantity) { 
+                if ($request->wantsJson() || $request->ajax()) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Số lượng vượt quá sản phẩm có sẵn trong kho!',
+                    ], 422);
+                }
                 return redirect()->back()->with('error', 'Số lượng vượt quá sản phẩm có sẵn trong kho!'); 
             } 
             $cartItem->update(['quantity' => $newQuantity]); 
@@ -112,6 +164,37 @@ class CartController extends Controller
                 'quantity' => $quantity, 
             ]); 
         } 
+
+        $cartCountQuery = Cart::query();
+        if ($userId) {
+            $cartCountQuery->where('user_id', $userId);
+        } else {
+            $cartCountQuery->where('session_id', $sessionId);
+        }
+        $cartCount = $cartCountQuery->sum('quantity');
+
+        if ($request->wantsJson() || $request->ajax()) {
+            $cartItems = $this->getCartQuery()
+                ->with('product')
+                ->get()
+                ->filter(function ($item) {
+                    $product = $item->product ?? null;
+                    if (!$product) return false;
+                    if (isset($product->status) && $product->status === 'inactive') return false;
+                    if (isset($product->is_active) && $product->is_active == 0) return false;
+                    return true;
+                })
+                ->values();
+
+            $cartCount = $cartItems->sum('quantity');
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Đã thêm sản phẩm vào giỏ hàng thành công!',
+                'cart_count' => $cartCount,
+                'html' => view('components.cart-offcanvas-body', compact('cartItems'))->render(),
+            ]);
+        }
 
         return redirect()->back()->with('success', 'Đã thêm sản phẩm vào giỏ hàng thành công!'); 
     } 
@@ -200,6 +283,15 @@ class CartController extends Controller
      */ 
     public function storeOrder(Request $request) 
     { 
+        $authenticatedUser = Auth::user() ?? $request->user('sanctum');
+        if (!$authenticatedUser) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Cần đăng nhập trước khi đặt hàng.',
+                'login_required' => true,
+            ], 401);
+        }
+
         $request->validate([ 
             'recipient_name'    => 'required|string|max:100', 
             'recipient_phone'   => 'required|string|max:15', 
@@ -224,7 +316,7 @@ class CartController extends Controller
             $orderCode = 'BA-' . date('Ymd') . '-' . strtoupper(Str::random(5)); 
             $order = Order::create([ 
                 'order_code'     => $orderCode, 
-                'user_id'        => Auth::check() ? Auth::id() : null, 
+                'user_id'        => (int) $authenticatedUser->id,
                 'name'           => $request->recipient_name, 
                 'phone'          => $request->recipient_phone, 
                 'address'        => $request->shipping_address, 

@@ -17,6 +17,41 @@ class OrderController extends Controller
         return view('orders.index', ['orders' => []]);
     }
 
+    public function indexSession(Request $request)
+    {
+        $user = $request->user();
+
+        $orders = Order::where('user_id', $user->id)
+            ->with('orderItems.product')
+            ->latest()
+            ->get();
+
+        return response()->json([
+            'success' => true,
+            'data' => $orders,
+        ]);
+    }
+
+    public function showSession(Request $request, $id)
+    {
+        $order = Order::where('id', $id)
+            ->where('user_id', $request->user()->id)
+            ->with('orderItems.product', 'payments')
+            ->first();
+
+        if (!$order) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Không tìm thấy đơn hàng hoặc bạn không có quyền xem!',
+            ], 404);
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => $order,
+        ]);
+    }
+
     /**
      * 2. Lấy danh sách đơn hàng của User đã đăng nhập (Dùng token Sanctum)
      */
@@ -73,66 +108,6 @@ class OrderController extends Controller
             ], 500);
         }
     }
-
-    /**
-     * 4. Tra cứu đơn hàng dành cho Khách vãng lai (Guest Lookup bằng Mã đơn & SĐT)
-     */
-   /**
-     * 4. Tra cứu đơn hàng dành cho Khách vãng lai (Guest Lookup bằng Số điện thoại)
-     */
-public function lookup(Request $request)
-{
-    $request->validate([
-        'phone' => 'required|string'
-    ]);
-
-    try {
-        $digits = preg_replace('/\D+/', '', (string) $request->phone);
-        if ($digits === '') {
-            return response()->json([
-                'success' => false,
-                'message' => 'Số điện thoại không hợp lệ!'
-            ], 422);
-        }
-
-        $altDigits = $digits;
-        if (str_starts_with($digits, '84') && strlen($digits) >= 11) {
-            $altDigits = '0' . substr($digits, 2);
-        } elseif (str_starts_with($digits, '0') && strlen($digits) >= 10) {
-            $altDigits = '84' . substr($digits, 1);
-        }
-        $candidates = array_unique([$digits, $altDigits]);
-
-        $normalizeSql = fn (string $col) =>
-            "REPLACE(REPLACE(REPLACE(REPLACE(COALESCE({$col}, ''), ' ', ''), '-', ''), '.', ''), '+', '')";
-
-        $orders = Order::where(function ($query) use ($candidates, $normalizeSql) {
-                $query->whereIn(\DB::raw($normalizeSql('phone')), $candidates)
-                    ->orWhereIn(\DB::raw($normalizeSql('recipient_phone')), $candidates);
-            })
-            ->with('orderItems.product', 'payments')
-            ->latest()
-            ->get();
-
-        if ($orders->isEmpty()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Không tìm thấy đơn hàng nào với số điện thoại này!'
-            ], 404);
-        }
-
-        return response()->json([
-            'success' => true,
-            'data' => $orders
-        ], 200);
-    } catch (\Exception $e) {
-        return response()->json([
-            'success' => false,
-            'message' => 'Lỗi tra cứu: ' . $e->getMessage()
-        ], 500);
-    }
-}
-
 
 /**
      * Hiển thị trang chi tiết một đơn hàng trên Web (`/orders/{id}`)

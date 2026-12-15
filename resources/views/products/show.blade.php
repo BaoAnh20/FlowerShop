@@ -234,7 +234,7 @@
                                     <button type="submit" id="addToCartBtn" class="btn rounded-pill px-4 py-3 fw-semibold ${isOutOfStock ? 'btn-secondary bg-secondary border-secondary text-white opacity-75' : 'bg-white product-outline-btn'}" style="${isOutOfStock ? '' : 'border: 1px solid #111111; color: #111111;'} flex-grow-1 shadow-sm transition: all 0.2s;" ${isOutOfStock ? 'disabled' : ''}>
                                         <i class="fa-solid ${isOutOfStock ? 'fa-ban' : 'fa-bag-shopping'} me-2"></i> ${isOutOfStock ? 'Đã hết hàng' : 'Thêm vào giỏ'}
                                     </button>
-                                    <a href="${isOutOfStock ? '#' : '/checkout?product_id=' + product.id}" class="btn rounded-pill px-4 py-3 fw-semibold text-white flex-grow-1 shadow-sm text-center text-decoration-none ${isOutOfStock ? 'btn-secondary disabled opacity-50' : 'btn-primary-custom'}" ${isOutOfStock ? 'aria-disabled="true" tabindex="-1"' : ''}>
+                                    <a href="${isOutOfStock ? '#' : '/checkout?product_id=' + product.id}" data-requires-login="true" class="btn rounded-pill px-4 py-3 fw-semibold text-white flex-grow-1 shadow-sm text-center text-decoration-none ${isOutOfStock ? 'btn-secondary disabled opacity-50' : 'btn-primary-custom'}" ${isOutOfStock ? 'aria-disabled="true" tabindex="-1"' : ''}>
                                         ${isOutOfStock ? 'Tạm ngưng nhận đơn' : 'Đặt ngay'}
                                     </a>
                                 </div>
@@ -277,9 +277,29 @@
     }
 
     // Lắng nghe sự kiện submit form thêm vào giỏ hàng bằng AJAX
+    document.addEventListener('click', function(e) {
+        const authLink = e.target.closest('[data-requires-login="true"]');
+        if (!authLink) return;
+
+        const token = localStorage.getItem('auth_token');
+        const userInfo = localStorage.getItem('user_info');
+        if (!token || !userInfo) {
+            e.preventDefault();
+            alert('Cần đăng nhập trước khi đặt hàng.');
+            window.location.href = '/login';
+        }
+    });
+
     document.addEventListener('submit', async function(e) {
         if (e.target && e.target.id === 'addToCartForm') {
             e.preventDefault();
+            const token = localStorage.getItem('auth_token');
+            const userInfo = localStorage.getItem('user_info');
+            if (!token || !userInfo) {
+                alert('Cần đăng nhập trước khi thêm sản phẩm vào giỏ hàng.');
+                window.location.href = '/login';
+                return;
+            }
             const productId = e.target.getAttribute('data-product-id');
             const submitBtn = document.getElementById('addToCartBtn');
             const originalBtnHtml = submitBtn.innerHTML;
@@ -299,8 +319,14 @@
                         badge.style.display = cartCount > 0 ? 'inline-block' : 'none';
                     });
 
-                    // 2. Đồng bộ ngầm nội dung popup Offcanvas
-                    if (typeof window.refreshCartOffcanvas === 'function') {
+                    // 2. Cập nhật trực tiếp popup bằng HTML do server trả về
+                    if (typeof window.applyCartPopupData === 'function' && response.data?.html) {
+                        window.applyCartPopupData({
+                            cart_count: cartCount,
+                            html: response.data.html,
+                            success: true,
+                        });
+                    } else if (typeof window.refreshCartOffcanvas === 'function') {
                         await window.refreshCartOffcanvas();
                     }
 
@@ -314,6 +340,11 @@
                         submitBtn.classList.remove('border-success', 'text-success');
                     }, 2000);
                 } else {
+                    if (response.data?.login_required) {
+                        alert('Cần đăng nhập trước khi thêm sản phẩm vào giỏ hàng.');
+                        window.location.href = '/login';
+                        return;
+                    }
                     alert(response.data?.message || 'Không thể thêm sản phẩm vào giỏ hàng.');
                     submitBtn.disabled = false;
                     submitBtn.innerHTML = originalBtnHtml;

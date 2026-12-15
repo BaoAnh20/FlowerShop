@@ -29,7 +29,7 @@
     }
 @endphp
 
-<div class="product-item h-100 d-flex flex-column text-start bg-transparent border-0 p-0 position-relative">
+<div class="product-item h-100 d-flex flex-column text-start bg-transparent border-0 p-0 position-relative" data-product-id="{{ $product->id ?? '' }}">
     <!-- Khung ảnh sản phẩm vuông & khuyến mãi -->
     <a href="/products/{{ $product->id ?? 1 }}" class="product-img-wrapper overflow-hidden d-block mb-2 position-relative rounded-4 bg-light aspect-square {{ $isOutOfStock ? 'opacity-50' : '' }}">
 

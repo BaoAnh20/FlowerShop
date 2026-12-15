@@ -49,7 +49,7 @@ class DashboardController extends Controller
             // 4. Tổng số tài khoản khách hàng
             $customerQuery = User::query();
             if (Schema::hasColumn('users', 'user_type')) {
-                $customerQuery->where('user_type', 'user');
+                $customerQuery->whereIn('user_type', ['user', 'customer']);
             }
             $totalCustomers = (int) $customerQuery->count();
 

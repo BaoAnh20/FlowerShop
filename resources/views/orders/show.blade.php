@@ -187,14 +187,24 @@ document.addEventListener("DOMContentLoaded", async () => {
         window.location.replace('/login');
     }
 
-    if (!token) {
-        forceLogoutAndRedirect('Vui lòng đăng nhập để xem chi tiết đơn hàng.');
-        return;
-    }
-
     try {
-        // Sử dụng apiService toàn cục để gọi lấy chi tiết đơn hàng
-        const response = await window.apiService.getOrderDetail(orderId);
+        let response = await window.apiService.getOrderDetail(orderId);
+
+        if (!response.ok) {
+            const sessionResponse = await fetch(`/orders/${orderId}/data`, {
+                method: 'GET',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                credentials: 'same-origin',
+            });
+
+            if (sessionResponse.ok) {
+                const sessionData = await sessionResponse.json();
+                response = { ok: true, data: sessionData };
+            }
+        }
 
         if (response.ok && response.data && response.data.success) {
             const order = response.data.data;
@@ -302,6 +312,72 @@ document.addEventListener("DOMContentLoaded", async () => {
         console.error(err);
         forceLogoutAndRedirect('Phiên đăng nhập hết hạn hoặc bạn không có quyền xem đơn hàng này.');
     }
+
+    async function refreshOrderStatus() {
+        try {
+            let response = await window.apiService.getOrderDetail(orderId);
+
+            if (!response.ok) {
+                const sessionResponse = await fetch(`/orders/${orderId}/data`, {
+                    method: 'GET',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                    credentials: 'same-origin',
+                });
+                if (sessionResponse.ok) {
+                    response = {
+                        ok: true,
+                        data: await sessionResponse.json(),
+                    };
+                }
+            }
+
+            if (!response.ok || !response.data?.success) return;
+
+            const order = response.data.data;
+            const orderStatus = order.order_status || order.status || 'pending';
+            const statusMap = {
+                pending: 1,
+                processing: 2,
+                shipping: 3,
+                completed: 4,
+                delivered: 4,
+                success: 4,
+            };
+            const currentStep = statusMap[orderStatus] || 1;
+
+            document.querySelectorAll('#progressStepsContainer .rounded-circle').forEach((circle, index) => {
+                const stepNum = index + 1;
+                circle.style.backgroundColor = stepNum <= currentStep
+                    ? 'var(--burgundy-primary, #7b1113)'
+                    : '#f0ece6';
+                circle.style.color = stepNum <= currentStep ? '#ffffff' : '#8c827a';
+            });
+
+            document.querySelectorAll('#progressStepsContainer .small.fw-bold').forEach((text, index) => {
+                const stepNum = index + 1;
+                text.style.color = stepNum === currentStep
+                    ? 'var(--burgundy-primary, #7b1113)'
+                    : '';
+            });
+
+            const paymentText = document.getElementById('paymentStatusText');
+            if (paymentText) {
+                const paymentStatus = order.payment_status || 'unpaid';
+                paymentText.textContent = paymentStatus === 'paid'
+                    ? 'Đã thanh toán'
+                    : paymentStatus === 'failed'
+                        ? 'Thanh toán lỗi'
+                        : 'Chưa thanh toán';
+            }
+        } catch (error) {
+            console.error('Không thể đồng bộ chi tiết đơn hàng:', error);
+        }
+    }
+
+    window.setInterval(refreshOrderStatus, 10000);
 });
 </script>
 @endpush

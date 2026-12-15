@@ -100,6 +100,27 @@ document.getElementById('loginForm').addEventListener('submit', async function(e
         // Lưu token và thông tin người dùng vào localStorage 
         localStorage.setItem('auth_token', result.data.access_token); 
         localStorage.setItem('user_info', JSON.stringify(result.data.user)); 
+        if (window.axios) {
+            window.axios.defaults.headers.common['Authorization'] = 'Bearer ' + result.data.access_token;
+        }
+
+        try {
+            await fetch('/session-login', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+                },
+                credentials: 'same-origin',
+                body: JSON.stringify({
+                    token: result.data.access_token,
+                    user_id: result.data.user.id,
+                }),
+            });
+        } catch (error) {
+            console.error('Không thể đồng bộ phiên đăng nhập:', error);
+        }
 
         // Phân quyền điều hướng 
         if (result.data.user.user_type === 'admin') { 

@@ -157,7 +157,23 @@ document.addEventListener("DOMContentLoaded", async () => {
     syncFilterButtonsUI();
 
     try {
-        const response = await window.apiService.getMyOrders();
+        let response = await window.apiService.getMyOrders();
+
+        if (!response.ok) {
+            const sessionResponse = await fetch('/orders/data', {
+                method: 'GET',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                credentials: 'same-origin',
+            });
+
+            if (sessionResponse.ok) {
+                const sessionData = await sessionResponse.json();
+                response = { ok: true, data: sessionData };
+            }
+        }
 
         if (response.ok && response.data.success) {
             allOrders = response.data.data || [];
@@ -165,12 +181,46 @@ document.addEventListener("DOMContentLoaded", async () => {
         } else {
             container.innerHTML = `<div class="alert alert-danger text-center">Phiên đăng nhập hết hạn hoặc chưa đăng nhập. Vui lòng đăng nhập lại.</div>`;
             localStorage.removeItem('auth_token');
+            localStorage.removeItem('user_info');
             setTimeout(() => window.location.href = '/login', 2000);
         }
     } catch (err) {
         console.error(err);
         container.innerHTML = `<div class="alert alert-danger text-center">Không thể kết nối đến máy chủ.</div>`;
     }
+
+    async function refreshMyOrders() {
+        try {
+            let response = await window.apiService.getMyOrders();
+
+            if (!response.ok) {
+                const sessionResponse = await fetch('/orders/data', {
+                    method: 'GET',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                    credentials: 'same-origin',
+                });
+
+                if (sessionResponse.ok) {
+                    response = {
+                        ok: true,
+                        data: await sessionResponse.json(),
+                    };
+                }
+            }
+
+            if (response.ok && response.data?.success) {
+                allOrders = response.data.data || [];
+                renderFilteredOrders();
+            }
+        } catch (error) {
+            console.error('Không thể đồng bộ trạng thái đơn hàng:', error);
+        }
+    }
+
+    window.setInterval(refreshMyOrders, 10000);
 
     // Lọc mốc thời gian
     filterButtons.forEach(button => {

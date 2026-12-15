@@ -161,7 +161,7 @@
                                    value="{{ Auth::user()->email ?? '' }}">
                         </div>
                         <div class="mt-1 text-muted small fst-italic">
-                            Nếu để trống email, cửa hàng sẽ liên hệ qua số điện thoại đặt hàng. Ngoài ra bạn có thể tra cứu đơn hàng bằng số điện thoại nếu chưa có tài khoản.
+                            Nếu để trống email, cửa hàng sẽ liên hệ qua số điện thoại đặt hàng. Đăng nhập để xem và theo dõi đơn hàng của bạn.
                         </div>
                     </div>
 
@@ -261,6 +261,14 @@
     }
 
     document.addEventListener("DOMContentLoaded", function() {
+        const token = localStorage.getItem('auth_token');
+        const userInfo = localStorage.getItem('user_info');
+        if (!token || !userInfo) {
+            alert('Cần đăng nhập trước khi đặt hàng.');
+            window.location.href = '/login';
+            return;
+        }
+
         handleDateOptionChange('today');
         setInterval(updateTimeSlotsAvailability, 60000);
 
@@ -610,6 +618,11 @@ timeoutSeconds: {{ (int) (config('baflorist.payment.timeout_seconds') ?? config(
 
             window.location.href = PAYMENT_PAGE_URL;
         } else {
+            if (result?.login_required) {
+                alert('Cần đăng nhập trước khi đặt hàng.');
+                window.location.href = '/login';
+                return;
+            }
             alert(result?.message || 'Không thể đặt hàng, vui lòng kiểm tra lại thông tin.');
             submitBtn.disabled = false;
             submitBtn.innerHTML = 'Đặt hàng';

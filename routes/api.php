@@ -8,9 +8,8 @@ use App\Http\Controllers\Api\User\PaymentStatusController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\User\CategoryController as UserCategoryController;
 use App\Http\Controllers\Api\User\ProductController as UserProductController;
-use App\Http\Controllers\Api\CartController;
+use App\Http\Controllers\Api\User\CartController;
 use App\Http\Controllers\Api\User\CheckoutController;
-use App\Http\Controllers\Api\User\OrderController as UserOrderController;
 use App\Http\Controllers\Api\User\RecommendationController;
 
 // Sử dụng các Controller phía Admin
@@ -51,25 +50,20 @@ Route::get('/categories/{id}', [UserCategoryController::class, 'show']);
 Route::get('/products', [UserProductController::class, 'index']);
 Route::get('/products/{id}', [UserProductController::class, 'show']);
 
-// Giỏ hàng (Guest và User)
-Route::get('/cart', [CartController::class, 'index']);
-Route::post('/cart', [CartController::class, 'store']);
-Route::put('/cart/{id}', [CartController::class, 'update']);
-Route::delete('/cart/{id}', [CartController::class, 'destroy']);
-
-// CHECKOUT (Guest và User)
-Route::get('/checkout/summary', [CheckoutController::class, 'getSummary']);
-Route::post('/checkout/store', [CheckoutController::class, 'store']);
-
-// Tra cứu đơn hàng dành cho khách vãng lai (Không cần đăng nhập)
-Route::post('/orders/lookup', [UserOrderController::class, 'lookup']);
-
 /*
 |--------------------------------------------------------------------------
 | 2. CÁC ROUTE CẦN XÁC THỰC & QUẢN TRỊ (AUTHENTICATED & ADMIN)
 |--------------------------------------------------------------------------
 */
 Route::middleware('auth:sanctum')->group(function () {
+
+    // Giỏ hàng và thanh toán bắt buộc đăng nhập
+    Route::get('/cart', [CartController::class, 'index']);
+    Route::post('/cart', [CartController::class, 'store']);
+    Route::put('/cart/{id}', [CartController::class, 'update']);
+    Route::delete('/cart/{id}', [CartController::class, 'destroy']);
+    Route::get('/checkout/summary', [CheckoutController::class, 'getSummary']);
+    Route::post('/checkout/store', [CheckoutController::class, 'store']);
 
     // Auth cá nhân
     Route::post('/logout', [AuthController::class, 'logout']);

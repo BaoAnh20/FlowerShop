@@ -97,11 +97,16 @@
 
     <!-- Thanh tiêu chí bóc được từ câu tìm kiếm -->
     <div id="smartCriteriaBar" class="d-none flex-wrap align-items-center justify-content-between gap-3 mb-4 pb-2 border-bottom" style="border-color: rgba(123, 17, 19, 0.12) !important;">
-    <div id="smartCriteriaTags" class="d-flex flex-wrap align-items-center gap-2"></div>
-    <a href="/products" class="btn btn-link text-muted text-decoration-none px-2 py-1 small hover-burgundy">
-        <i class="fa-solid fa-xmark me-1"></i> Xem tất cả sản phẩm
-    </a>
-</div>
+        <div id="smartCriteriaTags" class="d-flex flex-wrap align-items-center gap-2"></div>
+        <a href="/products" class="btn btn-link text-muted text-decoration-none px-2 py-1 small hover-burgundy">
+            <i class="fa-solid fa-xmark me-1"></i> Xem tất cả sản phẩm
+        </a>
+    </div>
+
+    <div id="smartResultNotice" class="d-none alert border-0 rounded-4 px-3 py-3 mb-4" style="background-color: rgba(123, 17, 19, 0.06); color: var(--burgundy-primary);">
+        <i class="fa-solid fa-wand-magic-sparkles me-2"></i>
+        Đây là các mẫu hoa phù hợp với tiêu chí tìm kiếm của bạn
+    </div>
 
     <!-- Khu vực hiển thị sản phẩm phân theo nhóm danh mục -->
     <div id="productsContainer" data-render-url="{{ route('products.cards') }}">
@@ -137,6 +142,7 @@
 @push('scripts')
 <script>
 let currentSort = '';
+let useUngroupedGrid = false;
 
 document.addEventListener("DOMContentLoaded", function() {
     const urlParams = new URLSearchParams(window.location.search);
@@ -154,10 +160,12 @@ document.addEventListener("DOMContentLoaded", function() {
         if (searchKeyword) {
             document.getElementById('pageTitle').innerText = `Kết quả tìm kiếm cho "${searchKeyword}"`;
             initialParams.search = searchKeyword;
+            useUngroupedGrid = true;
         }
 
         if (categoryId) {
             initialParams.category_id = categoryId;
+            useUngroupedGrid = true;
             const targetCheckbox = document.getElementById(`cat-${categoryId}`);
             if (targetCheckbox) {
                 targetCheckbox.checked = true;
@@ -179,6 +187,7 @@ document.addEventListener("DOMContentLoaded", function() {
     document.getElementById('filterForm').addEventListener('submit', function(e) {
         e.preventDefault();
         renderSmartCriteriaBar(null);
+        useUngroupedGrid = true;
         loadFilteredAndSortedProducts();
         closeFilterDropdown();
     });
@@ -189,6 +198,7 @@ document.addEventListener("DOMContentLoaded", function() {
             currentSort = this.getAttribute('data-sort');
             const labelText = this.getAttribute('data-label');
             document.getElementById('sortButtonLabel').innerText = labelText;
+            useUngroupedGrid = true;
             loadFilteredAndSortedProducts();
         });
     });
@@ -212,6 +222,14 @@ function waitForApiService(timeoutMs = 3000) {
     });
 }
 
+function renderSmartResultNotice(show) {
+    const notice = document.getElementById('smartResultNotice');
+    if (!notice) return;
+
+    notice.classList.toggle('d-none', !show);
+    notice.classList.toggle('d-flex', show);
+}
+
 function renderSmartCriteriaBar(criteria) {
     const bar = document.getElementById('smartCriteriaBar');
     const tagsEl = document.getElementById('smartCriteriaTags');
@@ -222,6 +240,11 @@ function renderSmartCriteriaBar(criteria) {
     if (criteria?.style) tags.push(`Kiểu: ${criteria.style}`);
     if (criteria?.primary_flower) tags.push(`Hoa chính: ${criteria.primary_flower}`);
     if (criteria?.max_price) tags.push(`Ngân sách ≤ ${Number(criteria.max_price).toLocaleString('vi-VN')} đ`);
+    if (Array.isArray(criteria?.visual_attributes)) {
+        criteria.visual_attributes.forEach((attribute) => {
+            if (attribute) tags.push(`Chi tiết: ${attribute}`);
+        });
+    }
 
     if (tags.length === 0) {
         bar.classList.add('d-none');
@@ -240,13 +263,27 @@ function renderSmartCriteriaBar(criteria) {
     bar.classList.add('d-flex');
 }
 
-async function renderGroupedProducts(products) {
+async function renderGroupedProducts(products, groupByCategory = true) {
     const container = document.getElementById('productsContainer');
     const countText = document.getElementById('productCountText');
     countText.innerText = `${products.length} sản phẩm`;
 
     if (products.length > 0) {
-        container.innerHTML = await window.renderProductCards(container, products, { groupByCategory: true });
+        container.innerHTML = await window.renderProductCards(container, products, { groupByCategory });
+        if (!groupByCategory) {
+            products.forEach((product) => {
+                if (!product.reason) return;
+                const card = container.querySelector(`[data-product-id="${String(product.id).replace(/[^0-9]/g, '')}"]`);
+                if (!card) return;
+
+                const reason = document.createElement('p');
+                reason.className = 'small text-secondary mt-2 mb-0';
+                reason.style.lineHeight = '1.45';
+                reason.innerHTML = '<i class="fa-solid fa-circle-check me-1 text-primary-custom"></i>';
+                reason.append(document.createTextNode(product.reason));
+                card.appendChild(reason);
+            });
+        }
     } else {
         container.innerHTML = `
             <div class="text-center py-5">
@@ -266,6 +303,7 @@ async function runSmartSearch(query) {
         pageTitle.innerText = `Gợi ý hoa cho "${query}"`;
     }
     renderSmartCriteriaBar(null);
+    renderSmartResultNotice(false);
 
     container.innerHTML = `
         <div class="text-center py-5">
@@ -288,9 +326,11 @@ async function runSmartSearch(query) {
         const res = result.data;
         renderSmartCriteriaBar(res.criteria);
         const products = Array.isArray(res.data) ? res.data : [];
-        await renderGroupedProducts(products);
+        renderSmartResultNotice(products.length > 0);
+        await renderGroupedProducts(products, false);
     } catch (error) {
         console.error('Lỗi khi gọi gợi ý sản phẩm:', error);
+        renderSmartResultNotice(false);
         if (countText) countText.innerText = '0 sản phẩm';
         container.innerHTML = `<div class="text-center text-danger py-4">${error.message || 'Không thể tải danh sách gợi ý sản phẩm.'}</div>`;
     }
@@ -314,6 +354,7 @@ function loadFilteredAndSortedProducts() {
 async function fetchProducts(params = {}) {
     const container = document.getElementById('productsContainer');
     const countText = document.getElementById('productCountText');
+    renderSmartResultNotice(false);
     container.innerHTML = `
         <div class="text-center py-5">
             <i class="fa-solid fa-spinner fa-spin fs-2 text-primary-custom mb-3"></i>
@@ -325,7 +366,7 @@ async function fetchProducts(params = {}) {
         if (result.ok && result.data && result.data.success) {
             const paginatedObj = result.data.data;
             const products = Array.isArray(paginatedObj) ? paginatedObj : (paginatedObj.data || []);
-            await renderGroupedProducts(products);
+            await renderGroupedProducts(products, !useUngroupedGrid);
         } else {
             container.innerHTML = '<div class="text-center text-danger py-4">Không thể tải dữ liệu sản phẩm từ máy chủ.</div>';
         }

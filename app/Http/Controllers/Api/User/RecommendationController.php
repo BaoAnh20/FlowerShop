@@ -5,9 +5,13 @@ namespace App\Http\Controllers\Api\User;
 use App\Http\Controllers\Controller;
 use App\Services\GeminiEmbeddingService;
 use GeminiAPI\Client as GeminiClient;
+use GeminiAPI\Enums\MimeType;
+use GeminiAPI\Resources\Parts\ImagePart;
 use GeminiAPI\Resources\Parts\TextPart;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 
@@ -39,6 +43,13 @@ class RecommendationController extends Controller
 
             // 3. Hybrid Search & xếp hạng Top-N trực tiếp trên PostgreSQL + pgvector
             $ranked = $this->searchAndRankWithPgVector($normalized, $queryVectorLiteral, $limit);
+            $ranked = $this->prioritizeExactCriteriaMatches($ranked, $normalized);
+            $ranked = $this->attachGeminiReasons(
+                $client,
+                $rawQuery,
+                $ranked,
+                $normalized
+            );
 
             return response()->json([
                 'success'  => true,
@@ -48,6 +59,7 @@ class RecommendationController extends Controller
                     'style'          => $normalized['style'],
                     'primary_flower' => $normalized['primary_flower'],
                     'max_price'      => $normalized['max_price'],
+                    'visual_attributes' => $normalized['visual_attributes'],
                 ],
                 'data'     => $ranked->values(),
             ], 200);
@@ -222,6 +234,7 @@ class RecommendationController extends Controller
                 p.id,
                 p.name,
                 p.image,
+                p.details,
                 p.price,
                 {$salePriceSelect},
                 {$effectivePriceExpr} AS effective_price,
@@ -250,6 +263,7 @@ class RecommendationController extends Controller
                 'id'              => (int) $row->id,
                 'name'            => $row->name,
                 'image'           => $row->image,
+                'details'         => $row->details ?? null,
                 'price'           => $price,
                 'sale_price'      => $salePrice,
                 'effective_price' => $effectivePrice,
@@ -261,6 +275,85 @@ class RecommendationController extends Controller
                 'score'           => (float) $row->hybrid_score,
             ];
         });
+    }
+
+    private function prioritizeExactCriteriaMatches(\Illuminate\Support\Collection $ranked, array $criteria): \Illuminate\Support\Collection
+    {
+        $items = $ranked->map(function (array $product) use ($criteria) {
+            $exactMatches = 0;
+            $softMatches = 0;
+
+            $occasion = mb_strtolower(trim((string) ($criteria['occasion'] ?? '')));
+            $style = mb_strtolower(trim((string) ($criteria['style'] ?? '')));
+            $flower = mb_strtolower(trim((string) ($criteria['primary_flower'] ?? '')));
+
+            $productOccasion = mb_strtolower(trim((string) ($product['occasion'] ?? '')));
+            $productStyle = mb_strtolower(trim((string) ($product['style'] ?? '')));
+            $productFlower = mb_strtolower(trim((string) ($product['primary_flower'] ?? '')));
+            $productName = mb_strtolower(trim((string) ($product['name'] ?? '')));
+
+            if ($occasion !== '' && ($productOccasion !== '' && mb_stripos($productOccasion, $occasion) !== false)) {
+                $exactMatches++;
+            } elseif ($occasion !== '' && mb_stripos($productName, $occasion) !== false) {
+                $softMatches++;
+            }
+
+            if ($style !== '' && ($productStyle !== '' && mb_stripos($productStyle, $style) !== false)) {
+                $exactMatches++;
+            } elseif ($style !== '' && mb_stripos($productName, $style) !== false) {
+                $softMatches++;
+            }
+
+            if ($flower !== '' && ($productFlower !== '' && mb_stripos($productFlower, $flower) !== false)) {
+                $exactMatches++;
+            } elseif ($flower !== '' && mb_stripos($productName, $flower) !== false) {
+                $softMatches++;
+            }
+
+            $maxPrice = (float) ($criteria['max_price'] ?? 0);
+            if ($maxPrice > 0 && (float) $product['effective_price'] <= $maxPrice) {
+                $exactMatches++;
+            }
+
+            foreach (($criteria['visual_attributes'] ?? []) as $attribute) {
+                $attribute = mb_strtolower(trim((string) $attribute));
+                if ($attribute === '') continue;
+
+                $searchText = mb_strtolower(
+                    implode(' ', [
+                        (string) ($product['name'] ?? ''),
+                        (string) ($product['details'] ?? ''),
+                        (string) ($product['style'] ?? ''),
+                    ])
+                );
+                if (mb_stripos($searchText, $attribute) !== false) {
+                    $exactMatches++;
+                }
+            }
+
+            $product['_exact_match_count'] = $exactMatches;
+            $product['_soft_match_count'] = $softMatches;
+            return $product;
+        });
+
+        return $items
+            ->sort(function (array $a, array $b) {
+                $exactDiff = $b['_exact_match_count'] <=> $a['_exact_match_count'];
+                if ($exactDiff !== 0) return $exactDiff;
+
+                $softDiff = $b['_soft_match_count'] <=> $a['_soft_match_count'];
+                if ($softDiff !== 0) return $softDiff;
+
+                $scoreDiff = $b['score'] <=> $a['score'];
+                if ($scoreDiff !== 0) return $scoreDiff;
+
+                return $b['id'] <=> $a['id'];
+            })
+            ->map(function (array $product) {
+                unset($product['_exact_match_count'], $product['_soft_match_count']);
+                return $product;
+            })
+            ->values();
     }
 
     private function normalizeStyleFilter(?string $style): ?string
@@ -372,10 +465,24 @@ class RecommendationController extends Controller
     private function fallbackCriteria(string $query, array $extraFilters): array
     {
         $maxPrice = null;
-        if (preg_match('/(\d+(?:[.,]\d+)?)\s*(k|nghìn|ngan|tr|triệu)/iu', $query, $m)) {
+        if (preg_match('/(\d+(?:[.,]\d+)?)\s*(k|nghìn|ngan|tr|triệu)\b/iu', $query, $m)) {
             $num = (float) str_replace(',', '.', $m[1]);
             $unit = mb_strtolower($m[2]);
             $maxPrice = str_starts_with($unit, 'tr') ? (int) round($num * 1000000) : (int) round($num * 1000);
+        } elseif (preg_match('/(?:dưới|tầm|khoảng|tối đa|không quá|trở xuống|đến|<=)\s*(\d+(?:[.,]\d+)?)\s*(?:nghìn|ngàn|k|triệu|tr)?/iu', $query, $m)) {
+            $num = (float) str_replace(',', '.', $m[1]);
+            $hasMillionUnit = preg_match('/(?:\d+(?:[.,]\d+)?)\s*(?:triệu|tr)\b/iu', $query) === 1;
+            $hasThousandUnit = preg_match('/(?:\d+(?:[.,]\d+)?)\s*(?:nghìn|ngàn|k)\b/iu', $query) === 1;
+
+            if ($hasMillionUnit) {
+                $maxPrice = (int) round($num * 1000000);
+            } elseif ($hasThousandUnit) {
+                $maxPrice = (int) round($num * 1000);
+            } elseif ($num < 10000) {
+                $maxPrice = (int) round($num * 1000);
+            } else {
+                $maxPrice = (int) round($num);
+            }
         }
 
         $lower = mb_strtolower($query);
@@ -410,6 +517,19 @@ class RecommendationController extends Controller
             }
         }
 
+        $visualAttributes = [];
+        if (preg_match_all('/giấy\s*(?:gói|bọc|wrap)?\s*(?:màu\s*)?(trắng|đen|hồng|đỏ|xanh|be|kem)/iu', $query, $visualMatches)) {
+            foreach (array_unique(array_map('mb_strtolower', $visualMatches[0])) as $visualMatch) {
+                $visualAttributes[] = trim(preg_replace('/\s+/u', ' ', $visualMatch));
+            }
+        }
+        foreach (['nơ đỏ', 'nơ hồng', 'nơ trắng', 'nơ đen', 'ribbon đỏ', 'ribbon hồng', 'ribbon trắng', 'ribbon đen'] as $visualTerm) {
+            if (mb_stripos($lower, $visualTerm) !== false) {
+                $visualAttributes[] = $visualTerm;
+            }
+        }
+        $visualAttributes = array_values(array_unique($visualAttributes));
+
         $keywords = preg_split('/[\s,]+/u', $lower) ?: [];
         $keywords = array_values(array_filter($keywords, fn ($w) => mb_strlen($w) > 1));
 
@@ -419,6 +539,7 @@ class RecommendationController extends Controller
             'primary_flower' => $primaryFlower,
             'max_price'      => $maxPrice,
             'keywords'       => $keywords,
+            'visual_attributes' => $visualAttributes,
         ], array_filter($extraFilters, fn ($v) => $v !== null && $v !== ''));
     }
 
@@ -428,7 +549,10 @@ class RecommendationController extends Controller
         $fallback = $this->fallbackCriteria($query, $extraFilters);
 
         $prompt = "Phân tích yêu cầu mua hoa sau thành JSON hợp lệ duy nhất (không markdown, không giải thích):\n"
-            . "{\"occasion\": string|null, \"style\": string|null, \"primary_flower\": string|null, \"max_price\": number|null, \"keywords\": string[]}\n"
+            . "{\"occasion\": string|null, \"style\": string|null, \"primary_flower\": string|null, \"max_price\": number|null, \"keywords\": string[], \"visual_attributes\": string[]}\n"
+            . "Quy ước đơn vị tiền VNĐ: \"200\" hoặc \"200k\" nghĩa là 200000, \"2 triệu\" nghĩa là 2000000. "
+            . "Nếu người dùng nói \"trở xuống\", \"dưới\", \"tối đa\" hoặc \"không quá\", max_price phải là trần số tiền. "
+            . "visual_attributes gồm chi tiết ngoại hình rõ ràng như màu giấy gói, kiểu giấy gói, màu nơ, kiểu ribbon, kích thước, màu hoa phụ. "
             . "Yêu cầu: \"{$query}\"";
 
         try {
@@ -445,6 +569,7 @@ class RecommendationController extends Controller
                     'primary_flower' => $decoded['primary_flower'] ?? $fallback['primary_flower'],
                     'max_price'      => $decoded['max_price'] ?? $fallback['max_price'],
                     'keywords'       => !empty($decoded['keywords']) ? $decoded['keywords'] : $fallback['keywords'],
+                    'visual_attributes' => !empty($decoded['visual_attributes']) ? $decoded['visual_attributes'] : [],
                 ];
             }
         } catch (\Throwable $e) {
@@ -454,15 +579,234 @@ class RecommendationController extends Controller
         return $fallback;
     }
 
+    private function attachGeminiReasons(
+        ?GeminiClient $client,
+        string $rawQuery,
+        \Illuminate\Support\Collection $ranked,
+        array $criteria
+    ): \Illuminate\Support\Collection {
+        $fallbackReasons = $ranked->mapWithKeys(function (array $product) use ($criteria) {
+            $matches = [];
+            if (!empty($criteria['occasion'])) $matches[] = 'thích hợp cho dịp ' . mb_strtolower($criteria['occasion']);
+            if (!empty($criteria['style'])) $matches[] = 'phong cách ' . mb_strtolower($criteria['style']) . ' nhẹ nhàng';
+            if (!empty($criteria['primary_flower'])) $matches[] = 'điểm nhấn bằng hoa ' . mb_strtolower($criteria['primary_flower']);
+            if (!empty($criteria['max_price'])) $matches[] = 'giá nằm trong khoản ngân sách đã chọn';
+
+            $reason = $matches
+                ? implode(', ', $matches) . '.'
+                : 'Phù hợp với mô tả và yêu cầu bạn đã nhập.';
+
+            return [(int) $product['id'] => mb_ucfirst($reason)];
+        });
+
+        if (!$client || $ranked->isEmpty()) {
+            return $ranked->map(fn (array $product) => array_merge(
+                $product,
+                ['reason' => $fallbackReasons[(int) $product['id']] ?? 'Phù hợp với yêu cầu tìm kiếm của bạn.']
+            ));
+        }
+
+        $model = (string) (config('services.gemini.chat_model') ?? 'gemini-2.5-flash');
+
+        return $ranked->map(function (array $product) use (
+            $client,
+            $model,
+            $rawQuery,
+            $criteria,
+            $fallbackReasons
+        ) {
+            $id = (int) $product['id'];
+            $cacheKey = 'gemini_reason:v2:' . md5($rawQuery . '|' . $id . '|' . json_encode($criteria));
+
+            $reason = Cache::remember($cacheKey, now()->addHours(24), function () use (
+                $client,
+                $model,
+                $rawQuery,
+                $criteria,
+                $product,
+                $fallbackReasons,
+                $id
+            ) {
+                $fallback = $fallbackReasons[$id] ?? 'Phù hợp với yêu cầu tìm kiếm của bạn.';
+                $imagePart = $this->resolveGeminiImagePart($product);
+
+                if (!$imagePart) {
+                    return $fallback;
+                }
+
+                $prompt = "Phân tích ảnh sản phẩm hoa này và viết một lý do tư vấn ngắn bằng tiếng Việt "
+                    . "(1-2 câu) vì sao mẫu hoa có thể phù hợp với yêu cầu của khách.\n"
+                    . "Yêu cầu khách: " . json_encode($rawQuery, JSON_UNESCAPED_UNICODE) . "\n"
+                    . "Tên sản phẩm: " . ($product['name'] ?? '') . "\n"
+                    . "Mô tả: " . ($product['details'] ?? '') . "\n"
+                    . "Tiêu chí đã phân tích: " . json_encode($criteria, JSON_UNESCAPED_UNICODE) . "\n"
+                    . "Trả lời bằng JSON duy nhất, không markdown: "
+                    . "{\"flower_color\":[\"màu sắc\"],\"wrap_color\":[\"màu giấy gói nhìn thấy\"],\"reason\":\"lý do ngắn bằng tiếng Việt\"}. "
+                    . "Tách rõ màu hoa khỏi màu giấy gói. Giấy gói là phần giấy bao bên ngoài bó, không phải màu của hoa. "
+                    . "Màu hoa là màu cánh hoa; màu giấy gói là màu lớp giấy bọc. "
+                    . "Chỉ nêu wrap_color khớp chính xác yêu cầu. Không ghi màu hoa thay cho màu giấy gói. "
+                    . "Nếu yêu cầu đề cập màu giấy gói, reason chỉ được ghi khi màu giấy gói trong ảnh khớp; bắt đầu bằng \"Giấy gói màu ...\". "
+                    . "Nếu không thấy chắc chắn màu giấy gói hoặc không khớp, reason phải rỗng.";
+
+                try {
+                    $response = $client->generativeModel($model)->generateContent(
+                        new TextPart($prompt),
+                        $imagePart
+                    );
+                    $text = method_exists($response, 'text') ? (string) $response->text() : '';
+                    $text = trim(preg_replace('/^```(?:text)?\s*|\s*```$/i', '', $text));
+
+                    $jsonText = trim(preg_replace('/^```(?:json)?\s*|\s*```$/i', '', $text));
+                    $visionData = json_decode($jsonText, true);
+
+                    if (!is_array($visionData)) {
+                        $text = trim($text);
+                        if ($text === '') {
+                            return $fallback;
+                        }
+                        $visionData = ['reason' => $text, 'wrap_color' => []];
+                    }
+
+                    $reason = trim((string) ($visionData['reason'] ?? ''));
+                    $wrapColors = collect($visionData['wrap_color'] ?? [])
+                        ->filter(fn ($value) => is_string($value) && trim($value) !== '')
+                        ->map(fn ($value) => mb_strtolower(trim($value)))
+                        ->values();
+
+                    if ($reason === '' || $wrapColors->isEmpty()) {
+                        return $fallback;
+                    }
+
+                    $requestedTerms = collect($criteria['visual_attributes'] ?? [])
+                        ->map(fn ($value) => mb_strtolower(trim((string) $value)))
+                        ->filter()
+                        ->values();
+
+                    $requestedWrapTerms = $requestedTerms->filter(
+                        fn ($term) => mb_stripos($term, 'giấy') !== false
+                            || mb_stripos($term, 'gói') !== false
+                    );
+
+                    if ($requestedWrapTerms->isNotEmpty()) {
+                        $confirmedWrapMatch = $requestedWrapTerms->contains(function ($term) use ($wrapColors) {
+                            $termLower = mb_strtolower($term);
+                            foreach (['trắng', 'den', 'đen', 'hồng', 'đỏ', 'xanh', 'be', 'kem'] as $color) {
+                                if (mb_stripos($termLower, $color) === false) continue;
+                                foreach ($wrapColors as $wrapColor) {
+                                    if (mb_stripos($wrapColor, $color) !== false) {
+                                        return true;
+                                    }
+                                }
+                            }
+                            return false;
+                        });
+
+                        if (!$confirmedWrapMatch) {
+                            return $fallback;
+                        }
+                    }
+
+                    return $reason;
+                } catch (\Throwable $e) {
+                    Log::warning('Gemini image reason fallback: ' . $e->getMessage());
+                    return $fallback;
+                }
+            });
+
+            return array_merge($product, ['reason' => $reason]);
+        });
+    }
+
+    private function resolveGeminiImagePart(array $product): ?ImagePart
+    {
+        $rawImage = trim((string) ($product['image'] ?? ''));
+        if ($rawImage === '') {
+            return null;
+        }
+
+        $bytes = null;
+        $mimeType = null;
+
+        if (preg_match('/^https?:\/\//i', $rawImage)) {
+            try {
+                $response = Http::timeout(15)->get($rawImage);
+                if (!$response->successful()) return null;
+                $bytes = $response->body();
+                $mimeType = $response->header('Content-Type');
+            } catch (\Throwable $e) {
+                Log::warning('Không tải được ảnh sản phẩm để phân tích: ' . $e->getMessage());
+                return null;
+            }
+        } else {
+            $clean = ltrim(preg_replace('/^\/?(?:storage\/)?(?:images\/)?/i', '', $rawImage), '/');
+            $candidates = [
+                public_path('storage/images/' . $clean),
+                public_path('storage/' . $clean),
+                public_path('images/' . $clean),
+                public_path($rawImage),
+            ];
+
+            foreach (array_unique($candidates) as $path) {
+                if (is_file($path)) {
+                    $bytes = file_get_contents($path);
+                    $mimeType = function_exists('mime_content_type')
+                        ? mime_content_type($path)
+                        : null;
+                    break;
+                }
+            }
+        }
+
+        if (!is_string($bytes) || $bytes === '') {
+            return null;
+        }
+
+        $mimeType = strtolower(trim(explode(';', (string) $mimeType)[0]));
+        if (!in_array($mimeType, ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'], true)) {
+            $finfo = finfo_open(FILEINFO_MIME_TYPE);
+            $detected = $finfo ? finfo_buffer($finfo, $bytes) : null;
+            if ($finfo) finfo_close($finfo);
+            $mimeType = $detected ?: 'image/jpeg';
+        }
+
+        $mimeEnum = match ($mimeType) {
+            'image/png' => MimeType::IMAGE_PNG,
+            'image/webp' => MimeType::IMAGE_WEBP,
+            'image/heic' => MimeType::IMAGE_HEIC,
+            'image/heif' => MimeType::IMAGE_HEIF,
+            default => MimeType::IMAGE_JPEG,
+        };
+
+        return new ImagePart($mimeEnum, base64_encode($bytes));
+    }
+
+    private function normalizeMaxPrice(float $rawMaxPrice): float
+    {
+        if ($rawMaxPrice > 0 && $rawMaxPrice < 10000) {
+            return $rawMaxPrice * 1000;
+        }
+
+        if ($rawMaxPrice >= 10000 && $rawMaxPrice < 100000) {
+            return $rawMaxPrice * 1000;
+        }
+
+        return $rawMaxPrice;
+    }
+
     private function normalizeCriteria(string $rawQuery, array $analyzed): array
     {
         $occasion = !empty($analyzed['occasion']) ? trim((string) $analyzed['occasion']) : null;
         $style = !empty($analyzed['style']) ? trim((string) $analyzed['style']) : null;
         $primaryFlower = !empty($analyzed['primary_flower']) ? trim((string) $analyzed['primary_flower']) : null;
 
-        $maxPrice = (isset($analyzed['max_price']) && is_numeric($analyzed['max_price']) && (float) $analyzed['max_price'] > 0)
+        $rawMaxPrice = (isset($analyzed['max_price']) && is_numeric($analyzed['max_price']))
             ? (float) $analyzed['max_price']
-            : null;
+            : 0;
+
+        $fallbackMaxPrice = $this->fallbackCriteria($rawQuery, [])['max_price'];
+        $maxPrice = $fallbackMaxPrice > 0
+            ? (float) $fallbackMaxPrice
+            : ($rawMaxPrice > 0 ? $this->normalizeMaxPrice($rawMaxPrice) : null);
 
         $keywords = collect($analyzed['keywords'] ?? [])
             ->filter(fn ($k) => is_string($k) && mb_strlen(trim($k)) > 1)
@@ -470,6 +814,18 @@ class RecommendationController extends Controller
             ->unique()
             ->values()
             ->all();
+
+        $visualAttributes = collect($analyzed['visual_attributes'] ?? [])
+            ->filter(fn ($v) => is_string($v) && mb_strlen(trim($v)) > 1)
+            ->map(fn ($v) => mb_strtolower(trim($v)))
+            ->unique()
+            ->values()
+            ->all();
+
+        foreach ($visualAttributes as $attribute) {
+            $keywords[] = mb_strtolower($attribute);
+        }
+        $keywords = array_values(array_unique($keywords));
 
         $embeddingText = implode(' | ', array_filter([
             $rawQuery,
@@ -486,6 +842,7 @@ class RecommendationController extends Controller
             'primary_flower' => $primaryFlower,
             'max_price'      => $maxPrice,
             'keywords'       => $keywords,
+            'visual_attributes' => $visualAttributes,
             'embedding_text' => $embeddingText,
         ];
     }

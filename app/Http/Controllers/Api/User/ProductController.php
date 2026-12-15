@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Product; 
 use App\Models\ProductImage; 
 use Illuminate\Http\Request; 
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class ProductController extends Controller 
 { 
@@ -97,7 +99,33 @@ class ProductController extends Controller
                         $query->orderBy('created_at', 'desc');
                         break;
                     case 'popular':
-                        $query->orderBy('id', 'desc');
+                        if (Schema::hasTable('order_items') && Schema::hasTable('orders')) {
+                            $popularSoldQuery = DB::table('order_items as oi')
+                                ->join('orders as o', 'o.id', '=', 'oi.order_id')
+                                ->where(function ($statusQuery) {
+                                    $statusQuery->whereNull('o.order_status')
+                                        ->orWhere('o.order_status', '!=', 'cancelled');
+                                })
+                                ->select(
+                                    'oi.product_id',
+                                    DB::raw('SUM(oi.quantity)::int AS sold_qty')
+                                )
+                                ->groupBy('oi.product_id');
+
+                            $query->leftJoinSub(
+                                $popularSoldQuery,
+                                'popular_sold',
+                                'popular_sold.product_id',
+                                '=',
+                                'products.id'
+                            )
+                                ->select('products.*')
+                                ->orderByRaw('COALESCE(popular_sold.sold_qty, 0) DESC')
+                                ->orderByDesc('products.is_featured')
+                                ->orderByDesc('products.id');
+                        } else {
+                            $query->orderByDesc('is_featured')->orderByDesc('id');
+                        }
                         break;
                     default:
                         $query->orderBy('created_at', 'desc');

@@ -232,7 +232,7 @@
 
         const viewOrderUrl = isAuthenticated
             ? '/orders'
-            : `/orders/lookup${lookupParams.toString() ? '?' + lookupParams.toString() : ''}`;
+            : '/login';
 
         const qrContainer = document.getElementById('qrCodeContainer');
         if (qrContainer) {

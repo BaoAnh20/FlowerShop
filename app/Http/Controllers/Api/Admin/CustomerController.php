@@ -13,7 +13,7 @@ class CustomerController extends Controller
     public function list(Request $request): JsonResponse
     {
         $query = User::query()
-            ->where('user_type', 'user')
+            ->whereIn('user_type', ['user', 'customer'])
             ->withCount('orders')
             ->latest('created_at');
 
@@ -61,7 +61,7 @@ class CustomerController extends Controller
     public function show(int $id): JsonResponse
     {
         $customer = User::query()
-            ->where('user_type', 'user')
+            ->whereIn('user_type', ['user', 'customer'])
             ->withCount('orders')
             ->findOrFail($id);
 
@@ -82,7 +82,7 @@ class CustomerController extends Controller
     public function update(Request $request, int $id): JsonResponse
     {
         $customer = User::query()
-            ->where('user_type', 'user')
+            ->whereIn('user_type', ['user', 'customer'])
             ->findOrFail($id);
 
         $validated = $request->validate([
@@ -109,7 +109,7 @@ class CustomerController extends Controller
    
 public function orders(Request $request, int $id): JsonResponse
 {
-    User::query()->where('user_type', 'user')->findOrFail($id);
+    User::query()->whereIn('user_type', ['user', 'customer'])->findOrFail($id);
 
     $orders = Order::query()
         ->where('user_id', $id)

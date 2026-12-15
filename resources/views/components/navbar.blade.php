@@ -15,9 +15,9 @@
                 <li class="nav-item">
                     <a class="nav-link text-nowrap {{ request()->is('products*') ? 'active fw-bold' : '' }}" href="/products"> Sản phẩm </a>
                 </li>
-                <li class="nav-item">
-                    <a class="nav-link text-nowrap" id="navOrderLink" href="/orders/lookup">
-                        Đơn hàng
+                <li class="nav-item d-none" id="navOrderItem">
+                    <a class="nav-link text-nowrap" id="navOrderLink" href="/orders">
+                        Đơn hàng của tôi
                     </a>
                 </li>
 
@@ -216,7 +216,7 @@
                     <a href="{{ route('cart.index') }}" class="btn btn-outline-custom rounded-pill py-2.5 fw-semibold text-dark bg-white shadow-sm text-decoration-none text-center">
                         <i class="fa-solid fa-list-check me-1 text-primary-custom"></i> Xem chi tiết giỏ hàng
                     </a>
-                    <a href="{{ route('checkout.index') }}" class="btn btn-primary-custom w-100 rounded-pill py-3 fw-bold text-uppercase shadow-sm text-decoration-none text-center" style="letter-spacing: 0.5px;">
+                    <a href="{{ route('checkout.index') }}" data-requires-login="true" class="btn btn-primary-custom w-100 rounded-pill py-3 fw-bold text-uppercase shadow-sm text-decoration-none text-center" style="letter-spacing: 0.5px;">
                         Thanh toán <i class="fa-solid fa-arrow-right-long ms-2"></i>
                     </a>
                 </div>
@@ -312,6 +312,19 @@
     };
 
     document.addEventListener("DOMContentLoaded", function () {
+        document.addEventListener('click', function(e) {
+            const authLink = e.target.closest('[data-requires-login="true"]');
+            if (!authLink) return;
+
+            const token = localStorage.getItem('auth_token');
+            const userInfo = localStorage.getItem('user_info');
+            if (!token || !userInfo) {
+                e.preventDefault();
+                alert('Cần đăng nhập trước khi đặt hàng.');
+                window.location.href = '/login';
+            }
+        });
+
         const token = localStorage.getItem('auth_token');
         const userInfoStr = localStorage.getItem('user_info');
         const guestSection = document.getElementById('guestSection');
@@ -322,9 +335,15 @@
             if (token && userInfoStr) {
                 navOrderLink.href = "/orders";
                 navOrderLink.innerText = "Đơn hàng của tôi";
+            }
+        }
+
+        const navOrderItem = document.getElementById('navOrderItem');
+        if (navOrderItem) {
+            if (token && userInfoStr) {
+                navOrderItem.classList.remove('d-none');
             } else {
-                navOrderLink.href = "/orders/lookup";
-                navOrderLink.innerText = "Tra cứu đơn hàng";
+                navOrderItem.classList.add('d-none');
             }
         }
 
@@ -355,6 +374,11 @@
                             await window.callBafloristApi('/api/logout', { method: 'POST' });
                         } catch (err) {
                             console.error('Lỗi khi gọi API logout:', err);
+                        }
+                        try {
+                            await window.callBafloristApi('/session-logout', { method: 'POST' });
+                        } catch (err) {
+                            console.error('Lỗi khi xóa phiên web:', err);
                         }
                         localStorage.removeItem('auth_token');
                         localStorage.removeItem('user_info');
@@ -400,34 +424,35 @@
 
     window.refreshCartOffcanvas = async function() {
         try {
-            const htmlText = await window.callBafloristApi('/', { method: 'GET' });
-            if (typeof htmlText !== 'string') return;
-            const parser = new DOMParser();
-            const doc = parser.parseFromString(htmlText, 'text/html');
-
-            const newBody = doc.getElementById('cartOffcanvasBody');
-            const currentBody = document.getElementById('cartOffcanvasBody');
-            if (newBody && currentBody) {
-                currentBody.innerHTML = newBody.innerHTML;
-            }
-
-            const newTitle = doc.getElementById('cartOffcanvasLabel');
-            const currentTitle = document.getElementById('cartOffcanvasLabel');
-            if (newTitle && currentTitle) {
-                currentTitle.innerHTML = newTitle.innerHTML;
-            }
-
-            const newBadge = doc.querySelector('.cart-badge-count');
-            const currentBadges = document.querySelectorAll('.cart-badge-count');
-            if (newBadge) {
-                currentBadges.forEach(b => {
-                    b.innerText = newBadge.innerText;
-                    b.style.display = 'inline-block';
-                });
+            const result = await window.callBafloristApi(`/cart/popup?_=${Date.now()}`, { method: 'GET' });
+            if (result?.success && typeof window.applyCartPopupData === 'function') {
+                window.applyCartPopupData(result);
             }
         } catch (error) {
             console.error('Lỗi làm mới ngầm giỏ hàng:', error);
         }
+    };
+
+    window.applyCartPopupData = function(result) {
+        const cartCount = parseInt(result?.cart_count ?? 0, 10);
+        const body = document.getElementById('cartOffcanvasBody');
+        const title = document.getElementById('cartOffcanvasLabel');
+
+        if (body && typeof result?.html === 'string') {
+            body.innerHTML = result.html;
+        }
+        if (title) {
+            title.innerHTML = `<i class="fa-solid fa-bag-shopping text-primary-custom"></i> Giỏ hàng (${cartCount})`;
+        }
+
+        document.querySelectorAll('.cart-badge-count').forEach(badge => {
+            badge.innerText = cartCount;
+            badge.style.display = cartCount > 0 ? 'inline-block' : 'none';
+        });
+
+        window.dispatchEvent(new CustomEvent('baflorist:cart-updated', {
+            detail: { cartCount },
+        }));
     };
 
     document.addEventListener('submit', async function(e) {

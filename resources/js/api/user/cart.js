@@ -5,7 +5,14 @@ export const cartApi = {
     // Thêm sản phẩm vào giỏ hàng
     addToCart: async (productId, quantity = 1) => {
         try {
-            const response = await window.axios.post(`/cart/add/${productId}`, { quantity });
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+            const response = await window.axios.post(`/cart/add/${productId}`, { quantity }, {
+                headers: {
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    ...(csrfToken ? { 'X-CSRF-TOKEN': csrfToken } : {}),
+                },
+            });
             return { ok: true, data: response.data };
         } catch (error) {
             return { 

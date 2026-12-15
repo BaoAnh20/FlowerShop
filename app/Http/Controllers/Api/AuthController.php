@@ -111,11 +111,12 @@ class AuthController extends Controller
         ]);
 
         Cache::forget($cacheKey);
+        $token = $user->createToken('auth_token')->plainTextToken;
 
         return response()->json([
             'success'      => true,
             'message'      => 'Xác thực email và đăng ký tài khoản thành công!',
-            'access_token' => $user->createToken('auth_token')->plainTextToken,
+            'access_token' => $token,
             'token_type'   => 'Bearer',
             'user'         => $user
         ], 201);

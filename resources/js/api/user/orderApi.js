@@ -28,20 +28,6 @@ export const orderApi = {
         }
     },
 
-    // 2. Tra cứu đơn hàng dành cho khách vãng lai (Chỉ cần Số điện thoại)
-    lookupOrder: async (phone) => {
-        try {
-            const response = await window.axios.post('/api/orders/lookup', { phone: phone });
-            return { ok: true, data: response.data };
-        } catch (error) {
-            return { 
-                ok: false, 
-                status: error.response?.status || 500, 
-                data: error.response?.data || { message: 'Không tìm thấy thông tin đơn hàng với số điện thoại này.' } 
-            };
-        }
-    },
-
     // 3. Lấy danh sách đơn hàng cá nhân (Dành cho User đã đăng nhập) -> Có đính kèm Token chuẩn xác
     getMyOrders: async () => {
         try {

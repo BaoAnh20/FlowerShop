@@ -79,6 +79,15 @@ class CheckoutController extends Controller
 
     public function getSummary(Request $request)
     {
+        $authenticatedUser = Auth::user() ?? $request->user('sanctum');
+        if (!$authenticatedUser) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Cần đăng nhập trước khi đặt hàng.',
+                'login_required' => true,
+            ], 401);
+        }
+
         $productId = $request->query('product_id');
         $items = [];
         $subtotal = 0;
@@ -162,6 +171,15 @@ class CheckoutController extends Controller
 
    public function store(Request $request)
     {
+        $authenticatedUser = Auth::user() ?? $request->user('sanctum');
+        if (!$authenticatedUser) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Cần đăng nhập trước khi đặt hàng.',
+                'login_required' => true,
+            ], 401);
+        }
+
         DB::beginTransaction();
         try {
             $validated = $request->validate([
@@ -191,8 +209,8 @@ class CheckoutController extends Controller
         }
 
         try {
-            $currentUser = auth('sanctum')->user() ?? Auth::user();
-            $userId = $currentUser?->id;
+            $currentUser = $authenticatedUser;
+            $userId = (int) $authenticatedUser->id;
 
             $targetEmail = !empty($validated['email'])
                 ? $validated['email']
@@ -301,7 +319,7 @@ class CheckoutController extends Controller
 
             $message = $emailSent
                 ? 'Đặt hàng thành công! Chi tiết đơn hàng đã được gửi tới email của bạn.'
-                : 'Đặt hàng thành công! Cửa hàng sẽ liên hệ xác nhận qua số điện thoại bạn đã cung cấp; bạn có thể tra cứu đơn hàng bằng số điện thoại này.';
+                : 'Đặt hàng thành công! Cửa hàng sẽ liên hệ xác nhận qua số điện thoại bạn đã cung cấp.';
 
             return response()->json([
                 'success'    => true,

@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Http\Request;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\Api\User\CartController;
@@ -8,6 +9,37 @@ use App\Http\Controllers\Api\User\CheckoutController;
 use App\Http\Controllers\Api\User\OrderController; // Đảm bảo đã import Controller xử lý đơn hàng
 use App\Models\Order;
 use App\Models\Product;
+use Laravel\Sanctum\PersonalAccessToken;
+
+Route::post('/session-login', function (Request $request) {
+    $validated = $request->validate([
+        'token' => ['required', 'string'],
+        'user_id' => ['required', 'integer'],
+    ]);
+
+    $accessToken = PersonalAccessToken::findToken($validated['token']);
+    if (!$accessToken || (int) $accessToken->tokenable_id !== (int) $validated['user_id']) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Phiên đăng nhập không hợp lệ.',
+        ], 401);
+    }
+
+    Auth::loginUsingId($validated['user_id']);
+    $request->session()->regenerate();
+
+    return response()->json([
+        'success' => true,
+        'message' => 'Đã đồng bộ phiên đăng nhập.',
+    ]);
+})->name('session.login');
+
+Route::post('/session-logout', function (Request $request) {
+    Auth::logout();
+    $request->session()->invalidate();
+    $request->session()->regenerateToken();
+    return response()->json(['success' => true]);
+})->name('session.logout');
 
 // --- 1. FE USER ---
 Route::get('/', [HomeController::class, 'index'])->name('home');
@@ -69,28 +101,34 @@ Route::put('/profile/password', function (Request $request) {
 
 // --- GIỎ HÀNG & THANH TOÁN ---
 Route::get('/cart', [CartController::class, 'index'])->name('cart.index');
-Route::post('/cart/add/{id?}', [CartController::class, 'store'])->name('cart.add');
-Route::patch('/cart/update/{id}', [CartController::class, 'update'])->name('cart.update');
-Route::delete('/cart/remove/{id}', [CartController::class, 'destroy'])->name('cart.remove');
+Route::get('/cart/popup', [CartController::class, 'popup'])->name('cart.popup');
+Route::post('/cart/add/{id?}', [CartController::class, 'store'])->middleware('auth:sanctum')->name('cart.add');
+Route::patch('/cart/update/{id}', [CartController::class, 'update'])->middleware('auth:sanctum')->name('cart.update');
+Route::delete('/cart/remove/{id}', [CartController::class, 'destroy'])->middleware('auth:sanctum')->name('cart.remove');
 
 // Xử lý đặt hàng
-Route::post('/orders/store', [CartController::class, 'storeOrder'])->name('orders.store');
+Route::post('/orders/store', [CartController::class, 'storeOrder'])->middleware('auth:sanctum')->name('orders.store');
 Route::get('/checkout', [CheckoutController::class, 'index'])->name('checkout.index');
 Route::view('/checkout/payment', 'checkout.payment')->name('checkout.payment');
 // --- QUẢN LÝ ĐƠN HÀNG (TỐI ƯU THEO HỆ THỐNG THẬT) ---
-// 1. Route chung /orders: Tự động phân luồng User (Danh sách đơn hàng) hay Guest (Trang tra cứu)
+// 1. Route danh sách đơn hàng của tài khoản đã đăng nhập
 Route::get('/orders', [OrderController::class, 'handleOrdersRoute'])->name('orders.index');
+Route::get('/orders/data', [OrderController::class, 'indexSession'])->middleware('auth')->name('orders.data');
+Route::get('/orders/{id}/data', [OrderController::class, 'showSession'])->middleware('auth')->name('orders.show.data');
 
-// 2. Route tra cứu đơn hàng riêng biệt cho khách vãng lai
+// Route cũ không còn hỗ trợ tra cứu cho khách vãng lai
 Route::get('/orders/lookup', function () {
-    return view('orders.lookup');
+    if (Auth::check()) {
+        return redirect()->route('orders.index');
+    }
+    return redirect()->route('login')->with('error', 'Cần đăng nhập để xem đơn hàng.');
 })->name('orders.lookup');
 
 // 3. Xem chi tiết đơn hàng theo ID
 // Mở routes/web.php và sửa lại route này:
-Route::get('/orders/{id}', function ($id) {
-    return view('orders.show', ['id' => $id]);
-})->name('orders.show');
+Route::get('/orders/{id}', [OrderController::class, 'showWebOrder'])
+    ->middleware('auth')
+    ->name('orders.show');
 
 
 
