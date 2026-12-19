@@ -30,3 +30,6 @@ Thumbs.db
 
 database/seeders/DatabaseSeeder.php
 
+
+/backup/
+*.dump
