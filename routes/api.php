@@ -6,11 +6,11 @@ use Illuminate\Support\Facades\Route;
 // Sử dụng các Controller phía User / Public
 use App\Http\Controllers\Api\User\PaymentStatusController;
 use App\Http\Controllers\Api\AuthController;
-use App\Http\Controllers\Api\User\CategoryController as UserCategoryController;
 use App\Http\Controllers\Api\User\ProductController as UserProductController;
 use App\Http\Controllers\Api\User\CartController;
 use App\Http\Controllers\Api\User\CheckoutController;
 use App\Http\Controllers\Api\User\RecommendationController;
+use App\Http\Controllers\Api\User\OrderController as UserOrderController;
 
 // Sử dụng các Controller phía Admin
 use App\Http\Controllers\Api\Admin\DashboardController;
@@ -18,9 +18,8 @@ use App\Http\Controllers\Api\Admin\StatisticController;
 use App\Http\Controllers\Api\Admin\ProductController as AdminProductController;
 use App\Http\Controllers\Api\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Api\Admin\OrderController as AdminOrderController;
+use App\Models\Category;
 use App\Http\Controllers\Api\Admin\CustomerController;
-
-Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
 
 /*
 |--------------------------------------------------------------------------
@@ -35,18 +34,26 @@ Route::post('/payments/webhook', [PaymentStatusController::class, 'handleWebhook
 Route::get('/payments/status/{orderCode}', [PaymentStatusController::class, 'show']);
 Route::post('/payments/cancel/{orderCode}', [PaymentStatusController::class, 'cancel']);
 
-Route::post('/login', [AuthController::class, 'login']);
-Route::post('/register/send-otp', [AuthController::class, 'sendRegisterOtp']);
-Route::post('/register/verify-otp', [AuthController::class, 'verifyRegisterOtp']);
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+Route::post('/admin/login', [AuthController::class, 'adminLogin'])->middleware('throttle:10,1');
+Route::post('/register/send-otp', [AuthController::class, 'sendRegisterOtp'])->middleware('throttle:5,1');
+Route::post('/register/verify-otp', [AuthController::class, 'verifyRegisterOtp'])->middleware('throttle:10,1');
 Route::post('/register', [AuthController::class, 'register']);
-Route::post('/forgot-password/send-otp', [AuthController::class, 'sendForgotPasswordOtp']);
-Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
+Route::post('/forgot-password/send-otp', [AuthController::class, 'sendForgotPasswordOtp'])->middleware('throttle:5,1');
+Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:10,1');
 
-// Danh mục (Public)
-Route::get('/categories', [UserCategoryController::class, 'index']);
-Route::get('/categories/{id}', [UserCategoryController::class, 'show']);
+// Danh mục & Sản phẩm (Public)
+Route::get('/categories', function () {
+    $categories = Category::query()
+        ->where('is_active', true)
+        ->orderBy('name')
+        ->get();
 
-// Sản phẩm (Public)
+    return response()->json([
+        'success' => true,
+        'data' => $categories,
+    ], 200);
+});
 Route::get('/products', [UserProductController::class, 'index']);
 Route::get('/products/{id}', [UserProductController::class, 'show']);
 
@@ -83,7 +90,7 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     // Nhóm quản trị Admin (URL tiền tố: /api/admin/...)
-    Route::prefix('admin')->group(function () {
+    Route::prefix('admin')->middleware('admin')->group(function () {
         // Dashboard & Thống kê
         Route::get('/dashboard', [DashboardController::class, 'index']);
         Route::get('/statistics', [StatisticController::class, 'index']);
@@ -100,6 +107,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/orders', [AdminOrderController::class, 'index']);
         Route::get('/orders/{id}', [AdminOrderController::class, 'show']);
         Route::patch('/orders/{id}/status', [AdminOrderController::class, 'updateStatus']);
+        Route::patch('/orders/{id}/payment-review', [AdminOrderController::class, 'resolvePaymentReview']);
 
         // Khách hàng
         Route::get('/customers/data', [CustomerController::class, 'list'])->name('customers.list');

@@ -188,17 +188,6 @@ class PaymentStatusController extends Controller
                 return response()->json(['success' => false, 'message' => 'Không tìm thấy đơn hàng ' . $orderCode], 404);
             }
 
-            if ($order->payment_status === 'paid') {
-                DB::commit();
-                return response()->json([
-                    'success' => true,
-                    'order_code' => $order->order_code,
-                    'payment_status' => 'paid',
-                    'order_status' => $order->order_status,
-                    'late_payment' => $order->order_status === 'cancelled',
-                ], 200);
-            }
-
             if (round($amount) !== round((float) $order->total_price)) {
                 DB::rollBack();
                 return response()->json(['success' => false, 'message' => 'Số tiền chuyển khoản không khớp với tổng đơn hàng.'], 422);
@@ -212,6 +201,17 @@ class PaymentStatusController extends Controller
             if ($existingPayment && (int) $existingPayment->order_id !== (int) $order->id) {
                 DB::rollBack();
                 return response()->json(['success' => false, 'message' => 'Mã giao dịch đã được sử dụng cho đơn hàng khác.'], 409);
+            }
+
+            if ($order->payment_status === 'paid') {
+                DB::commit();
+                return response()->json([
+                    'success' => true,
+                    'order_code' => $order->order_code,
+                    'payment_status' => 'paid',
+                    'order_status' => $order->order_status,
+                    'late_payment' => $order->order_status === 'cancelled',
+                ], 200);
             }
 
             if ($existingPayment) {
@@ -240,6 +240,14 @@ class PaymentStatusController extends Controller
             }
 
             if ($latePayment) {
+                $order->update([
+                    'payment_review_required' => true,
+                    'payment_review_reason' => 'Thanh toán đến sau khi đơn đã hết hạn hoặc bị hủy.',
+                    'payment_resolution' => 'late_payment',
+                    'payment_reviewed_at' => null,
+                    'payment_reviewed_by' => null,
+                ]);
+
                 Log::warning('Late payment received for a cancelled order; manual review required.', [
                     'order_code' => $order->order_code,
                     'transaction_code' => $transactionCode,

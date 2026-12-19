@@ -46,6 +46,9 @@
                     </span>
                 </small>
             </div>
+            <div class="d-flex align-items-center gap-2">
+                <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle px-3 py-2 rounded-pill fw-semibold" id="paymentStatusText">Đang tải...</span>
+            </div>
         </div>
     </div>
 
@@ -54,6 +57,10 @@
         <h6 class="fw-bold mb-4 text-uppercase tracking-wider small text-secondary" style="letter-spacing: 0.05em;">
             Tiến độ vận chuyển
         </h6>
+
+        <div id="cancelledStatusBanner" class="alert alert-danger rounded-3 small fw-semibold d-none mb-3">
+            <i class="fa-solid fa-circle-xmark me-2"></i> Đơn hàng này đã bị hủy.
+        </div>
 
         <div class="row text-center position-relative g-2 mb-4" id="progressStepsContainer">
             <div class="col-3">
@@ -105,7 +112,7 @@
             </div>
             <div class="d-flex justify-content-between small text-muted mb-2">
                 <span>Phí vận chuyển:</span>
-                <span class="text-success fw-semibold">Miễn phí nội thành</span>
+                <span class="fw-semibold" id="shippingFeeDisplay">0 đ</span>
             </div>
             <hr class="opacity-25 my-2">
             <div class="d-flex justify-content-between align-items-center">
@@ -222,16 +229,22 @@ document.addEventListener("DOMContentLoaded", async () => {
             }
 
             // 3. Cập nhật tiến độ vận chuyển (Active các bước tương ứng)
-            const orderStatus = order.order_status || order.status || 'pending';
+            const orderStatus = String(order.order_status || order.status || 'pending').trim().toLowerCase();
+            const isCancelled = orderStatus === 'cancelled';
+            const cancelledBanner = document.getElementById('cancelledStatusBanner');
+            const progressSteps = document.getElementById('progressStepsContainer');
+            if (cancelledBanner) cancelledBanner.classList.toggle('d-none', !isCancelled);
+            if (progressSteps) progressSteps.classList.toggle('opacity-50', isCancelled);
+
             const statusMap = { 'pending': 1, 'processing': 2, 'shipping': 3, 'completed': 4, 'delivered': 4, 'success': 4 };
-            const currentStep = statusMap[orderStatus] || 1;
+            const currentStep = isCancelled ? 0 : (statusMap[orderStatus] || 1);
 
             const stepCircles = document.querySelectorAll('#progressStepsContainer .rounded-circle');
             const stepTexts = document.querySelectorAll('#progressStepsContainer .small.fw-bold');
 
             stepCircles.forEach((circle, index) => {
                 const stepNum = index + 1;
-                if (stepNum <= currentStep) {
+                if (!isCancelled && stepNum <= currentStep) {
                     circle.style.backgroundColor = 'var(--burgundy-primary, #7b1113)';
                     circle.style.color = '#ffffff';
                     circle.classList.remove('bg-secondary-subtle', 'text-muted');
@@ -243,14 +256,36 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             stepTexts.forEach((text, index) => {
                 const stepNum = index + 1;
-                if (stepNum === currentStep) {
+                text.classList.remove('text-dark');
+                text.style.color = '';
+                if (!isCancelled && stepNum === currentStep) {
                     text.classList.remove('text-muted');
                     text.style.color = 'var(--burgundy-primary, #7b1113)';
-                } else if (stepNum < currentStep) {
+                } else if (!isCancelled && stepNum < currentStep) {
                     text.classList.remove('text-muted');
                     text.classList.add('text-dark');
+                } else {
+                    text.classList.add('text-muted');
                 }
             });
+
+            const paymentText = document.getElementById('paymentStatusText');
+            if (paymentText) {
+                const pStatus = String(order.payment_status || 'unpaid').trim().toLowerCase();
+                if (pStatus === 'paid') {
+                    paymentText.className = 'badge bg-success-subtle text-success border border-success-subtle px-3 py-2 rounded-pill fw-semibold';
+                    paymentText.textContent = 'Đã thanh toán';
+                } else if (pStatus === 'refunded') {
+                    paymentText.className = 'badge bg-info-subtle text-info border border-info-subtle px-3 py-2 rounded-pill fw-semibold';
+                    paymentText.textContent = 'Đã hoàn tiền';
+                } else if (pStatus === 'failed') {
+                    paymentText.className = 'badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-2 rounded-pill fw-semibold';
+                    paymentText.textContent = 'Thanh toán lỗi';
+                } else {
+                    paymentText.className = 'badge bg-secondary-subtle text-secondary border border-secondary-subtle px-3 py-2 rounded-pill fw-semibold';
+                    paymentText.textContent = 'Chưa thanh toán';
+                }
+            }
 
             // 4. Cập nhật sản phẩm & tổng tiền (Xử lý chuẩn hóa ảnh giống trang danh sách)
             const itemsContainer = document.getElementById('orderItemsContainer');
@@ -260,7 +295,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             if (items.length > 0) {
                 items.forEach(item => {
                     const product = item.product || {};
-                    const pName = product.name || item.name || 'Sản phẩm hoa tươi';
+                    const pName = item.product_name || product.name || item.name || 'Sản phẩm hoa tươi';
                     const pPrice = Number(item.price || 0);
                     const pQty = Number(item.quantity || 1);
 
@@ -300,9 +335,24 @@ document.addEventListener("DOMContentLoaded", async () => {
             }
             itemsContainer.innerHTML = itemsHtml;
 
-            const totalPriceNum = Number(order.total_price || 0).toLocaleString('vi-VN') + ' đ';
-            document.getElementById('subtotalPrice').textContent = totalPriceNum;
-            document.getElementById('grandTotalPrice').textContent = totalPriceNum;
+            const shippingFeeVal = Number(order.shipping_fee || 0);
+            const totalPriceVal = Number(order.total_price || 0);
+            const itemsSubtotalVal = items.length > 0
+                ? items.reduce((sum, item) => sum + Number(item.subtotal ?? (Number(item.price || 0) * Number(item.quantity || 1))), 0)
+                : Math.max(0, totalPriceVal - shippingFeeVal);
+
+            document.getElementById('subtotalPrice').textContent = itemsSubtotalVal.toLocaleString('vi-VN') + ' đ';
+            const shippingEl = document.getElementById('shippingFeeDisplay');
+            if (shippingEl) {
+                if (shippingFeeVal > 0) {
+                    shippingEl.className = 'price-number text-dark fw-semibold';
+                    shippingEl.textContent = shippingFeeVal.toLocaleString('vi-VN') + ' đ';
+                } else {
+                    shippingEl.className = 'text-success fw-semibold';
+                    shippingEl.textContent = 'Miễn phí';
+                }
+            }
+            document.getElementById('grandTotalPrice').textContent = totalPriceVal.toLocaleString('vi-VN') + ' đ';
 
         } else {
             alert(response.data?.message || 'Không tìm thấy thông tin đơn hàng.');
@@ -337,7 +387,13 @@ document.addEventListener("DOMContentLoaded", async () => {
             if (!response.ok || !response.data?.success) return;
 
             const order = response.data.data;
-            const orderStatus = order.order_status || order.status || 'pending';
+            const orderStatus = String(order.order_status || order.status || 'pending').trim().toLowerCase();
+            const isCancelled = orderStatus === 'cancelled';
+            const cancelledBanner = document.getElementById('cancelledStatusBanner');
+            const progressSteps = document.getElementById('progressStepsContainer');
+            if (cancelledBanner) cancelledBanner.classList.toggle('d-none', !isCancelled);
+            if (progressSteps) progressSteps.classList.toggle('opacity-50', isCancelled);
+
             const statusMap = {
                 pending: 1,
                 processing: 2,
@@ -346,31 +402,39 @@ document.addEventListener("DOMContentLoaded", async () => {
                 delivered: 4,
                 success: 4,
             };
-            const currentStep = statusMap[orderStatus] || 1;
+            const currentStep = isCancelled ? 0 : (statusMap[orderStatus] || 1);
 
             document.querySelectorAll('#progressStepsContainer .rounded-circle').forEach((circle, index) => {
                 const stepNum = index + 1;
-                circle.style.backgroundColor = stepNum <= currentStep
+                circle.style.backgroundColor = (!isCancelled && stepNum <= currentStep)
                     ? 'var(--burgundy-primary, #7b1113)'
                     : '#f0ece6';
-                circle.style.color = stepNum <= currentStep ? '#ffffff' : '#8c827a';
+                circle.style.color = (!isCancelled && stepNum <= currentStep) ? '#ffffff' : '#8c827a';
             });
 
             document.querySelectorAll('#progressStepsContainer .small.fw-bold').forEach((text, index) => {
                 const stepNum = index + 1;
-                text.style.color = stepNum === currentStep
+                text.style.color = (!isCancelled && stepNum === currentStep)
                     ? 'var(--burgundy-primary, #7b1113)'
                     : '';
             });
 
             const paymentText = document.getElementById('paymentStatusText');
             if (paymentText) {
-                const paymentStatus = order.payment_status || 'unpaid';
-                paymentText.textContent = paymentStatus === 'paid'
-                    ? 'Đã thanh toán'
-                    : paymentStatus === 'failed'
-                        ? 'Thanh toán lỗi'
-                        : 'Chưa thanh toán';
+                const paymentStatus = String(order.payment_status || 'unpaid').trim().toLowerCase();
+                if (paymentStatus === 'paid') {
+                    paymentText.className = 'badge bg-success-subtle text-success border border-success-subtle px-3 py-2 rounded-pill fw-semibold';
+                    paymentText.textContent = 'Đã thanh toán';
+                } else if (paymentStatus === 'refunded') {
+                    paymentText.className = 'badge bg-info-subtle text-info border border-info-subtle px-3 py-2 rounded-pill fw-semibold';
+                    paymentText.textContent = 'Đã hoàn tiền';
+                } else if (paymentStatus === 'failed') {
+                    paymentText.className = 'badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-2 rounded-pill fw-semibold';
+                    paymentText.textContent = 'Thanh toán lỗi';
+                } else {
+                    paymentText.className = 'badge bg-secondary-subtle text-secondary border border-secondary-subtle px-3 py-2 rounded-pill fw-semibold';
+                    paymentText.textContent = 'Chưa thanh toán';
+                }
             }
         } catch (error) {
             console.error('Không thể đồng bộ chi tiết đơn hàng:', error);

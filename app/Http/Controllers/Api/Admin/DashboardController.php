@@ -16,23 +16,29 @@ class DashboardController extends Controller
     public function index(): JsonResponse
     {
         try {
-            // 1. Tổng doanh thu từ đơn hàng hợp lệ (hoặc giao dịch payment thành công)
-            $validOrderRevenue = (float) Order::query()
+            // 1. Tổng doanh thu = giao dịch payment thành công + đơn hợp lệ chưa có bản ghi payment thành công (tránh đếm trùng hoặc bỏ sót)
+            $hasPaymentsTable = Schema::hasTable('payments');
+            $paymentRevenue = $hasPaymentsTable
+                ? (float) Payment::query()
+                    ->where('payment_status', 'success')
+                    ->sum('amount')
+                : 0.0;
+
+            $ordersWithoutSuccessPaymentQuery = Order::query()
                 ->where('order_status', '!=', 'cancelled')
                 ->where(function ($q) {
                     $q->where('payment_status', 'paid')
                         ->orWhere('order_status', 'completed');
-                })
-                ->sum('total_price');
+                });
 
-            $paymentRevenue = 0.0;
-            if (Schema::hasTable('payments')) {
-                $paymentRevenue = (float) Payment::query()
-                    ->where('payment_status', 'success')
-                    ->sum('amount');
+            if ($hasPaymentsTable) {
+                $ordersWithoutSuccessPaymentQuery->whereDoesntHave('payments', function ($q) {
+                    $q->where('payment_status', 'success');
+                });
             }
 
-            $totalRevenue = $paymentRevenue > 0 ? $paymentRevenue : $validOrderRevenue;
+            $validOrderRevenue = (float) $ordersWithoutSuccessPaymentQuery->sum('total_price');
+            $totalRevenue = $paymentRevenue + $validOrderRevenue;
 
             // 2. Tổng đơn hàng + trạng thái chờ xác nhận, đang giao, đã giao
             $totalOrders = (int) Order::query()->count();

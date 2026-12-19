@@ -76,14 +76,22 @@ class StatisticController extends Controller
 
             $orderByMonth = array_fill(1, 12, 0.0);
             if (Schema::hasTable('orders')) {
-                $orderRows = Order::query()
+                $orderRevenueQuery = Order::query()
                     ->selectRaw("EXTRACT(MONTH FROM created_at)::int AS month, COALESCE(SUM(total_price), 0) AS revenue")
                     ->whereRaw("EXTRACT(YEAR FROM created_at)::int = ?", [$year])
                     ->where('order_status', '!=', 'cancelled')
                     ->where(function ($q) {
                         $q->where('payment_status', 'paid')
                             ->orWhere('order_status', 'completed');
-                    })
+                    });
+
+                if (Schema::hasTable('payments')) {
+                    $orderRevenueQuery->whereDoesntHave('payments', function ($q) {
+                        $q->where('payment_status', 'success');
+                    });
+                }
+
+                $orderRows = $orderRevenueQuery
                     ->groupByRaw("EXTRACT(MONTH FROM created_at)")
                     ->get();
 
@@ -98,7 +106,7 @@ class StatisticController extends Controller
             $monthLabels = [];
             $monthRevenues = [];
             for ($m = 1; $m <= 12; $m++) {
-                $val = $paymentByMonth[$m] > 0 ? $paymentByMonth[$m] : $orderByMonth[$m];
+                $val = $paymentByMonth[$m] + $orderByMonth[$m];
                 $monthLabels[] = 'Tháng ' . $m;
                 $monthRevenues[] = round($val, 0);
             }

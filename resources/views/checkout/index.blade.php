@@ -186,7 +186,7 @@
                                    data-contact-only="{{ !empty($zone['contact_only']) ? '1' : '0' }}"
                                    {{ $index === 0 ? 'checked' : '' }} onchange="calculateTotal()">
                             <label class="form-check-label text-dark cursor-pointer" for="{{ $zone['id'] ?? ('ship_zone_' . $index) }}">
-                                {{ $zone['label'] }}: <strong class="price-number">{{ number_format($zone['fee'], 0, ',', '.') }} ₫</strong>
+                                {{ $zone['label'] }}: <strong class="price-number shipping-zone-price">{{ number_format($zone['fee'], 0, ',', '.') }} ₫</strong>
                             </label>
                         </div>
                     @endforeach
@@ -351,11 +351,12 @@
         renderCheckoutItems();
         calculateTotal();
 
-        if (item.id) {
+        if (!isBuyNowMode && item.cart_id) {
             try {
-                await fetch(`/api/cart/update/${item.id}`, {
-                    method: 'PATCH',
+                await fetch(`/api/cart/${item.cart_id}`, {
+                    method: 'PUT',
                     headers: apiHeaders(true),
+                    credentials: 'same-origin',
                     body: JSON.stringify({ quantity: newQty })
                 });
             } catch (error) {
@@ -575,6 +576,9 @@ async function handleCheckout(event) {
     const senderPhone = document.getElementById('senderPhone').value.trim();
     const emailInput = document.getElementById('senderEmail')?.value.trim() || '';
 
+    const selectedShippingRadio = document.querySelector('input[name="shipping_fee_option"]:checked');
+    const selectedShippingZoneId = selectedShippingRadio?.id || 'ship_pickup';
+
     const orderPayload = {
         sender_name: document.getElementById('senderName').value.trim(),
         sender_phone: senderPhone,
@@ -584,6 +588,7 @@ async function handleCheckout(event) {
         address: document.getElementById('addressInput').value.trim(),
         delivery_date: document.getElementById('finalDeliveryDate').value,
         delivery_time: selectedTime,
+        shipping_zone_id: selectedShippingZoneId,
         shipping_fee: getActiveShippingFee(),
         card_message: document.getElementById('cardMessageInput')?.value.trim() || null,
         note: document.getElementById('noteInput')?.value.trim() || null,

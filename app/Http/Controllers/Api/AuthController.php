@@ -14,6 +14,10 @@ class AuthController extends Controller
     // Bước 1 của đăng ký: Gửi mã OTP 6 số xác thực hộp thư thật (bắt buộc email, phone tùy chọn)
     public function sendRegisterOtp(Request $request)
     {
+        if ($request->filled('phone')) {
+            $request->merge(['phone' => preg_replace('/\s+/', '', (string) $request->input('phone'))]);
+        }
+
         $validated = $request->validate([
             'name'     => 'required|string|max:50',
             'email'    => [
@@ -98,6 +102,14 @@ class AuthController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Email này đã được tài khoản khác sử dụng.'
+            ], 422);
+        }
+
+        if (!empty($data['phone']) && User::where('phone', $data['phone'])->exists()) {
+            Cache::forget($cacheKey);
+            return response()->json([
+                'success' => false,
+                'message' => 'Số điện thoại này đã được đăng ký.'
             ], 422);
         }
 
@@ -319,6 +331,11 @@ class AuthController extends Controller
     {
         $user = $request->user();
 
+        if ($request->has('phone') && $request->input('phone') !== null) {
+            $cleanPhone = preg_replace('/\s+/', '', (string) $request->input('phone'));
+            $request->merge(['phone' => $cleanPhone !== '' ? $cleanPhone : null]);
+        }
+
         $validated = $request->validate([
             'name'    => 'required|string|max:50',
             'phone'   => 'nullable|string|max:15|unique:users,phone,' . $user->id,
@@ -378,6 +395,13 @@ class AuthController extends Controller
 
         $user->password = Hash::make($validated['password']);
         $user->save();
+
+        $currentToken = $user->currentAccessToken();
+        if ($currentToken && isset($currentToken->id)) {
+            $user->tokens()->where('id', '!=', $currentToken->id)->delete();
+        } else {
+            $user->tokens()->delete();
+        }
 
         return response()->json([
             'success' => true,

@@ -9,7 +9,10 @@ class HomeController extends Controller
 {
 public function index()
 {
-$categories = Category::all();
+$categories = Category::query()
+    ->where('is_active', true)
+    ->orderBy('name')
+    ->get();
 return view('home', compact('categories'));
 }
 }

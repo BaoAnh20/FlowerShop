@@ -12,14 +12,29 @@ use Illuminate\Support\Str;
 
 class CartController extends Controller 
 { 
+    private function resolveAuthenticatedUser(?Request $request = null)
+    {
+        $req = $request ?? request();
+        return Auth::user() ?? $req->user('sanctum');
+    }
+
+    private function wantsJsonResponse(Request $request): bool
+    {
+        return $request->wantsJson() || $request->expectsJson() || $request->ajax() || $request->is('api/*');
+    }
+
     /** 
      * Lấy định danh giỏ hàng hiện tại và TỰ ĐỘNG GỘP giỏ hàng Guest sang User khi đăng nhập.
      */ 
-    private function getCartQuery() 
+    private function getCartQuery(?Request $request = null) 
     { 
-        if (Auth::check()) {
-            $userId = Auth::id();
-            $sessionId = session()->get('cart_session_id');
+        $req = $request ?? request();
+        $authenticatedUser = $this->resolveAuthenticatedUser($req);
+        $hasSession = $req->hasSession();
+
+        if ($authenticatedUser) {
+            $userId = $authenticatedUser->id;
+            $sessionId = $hasSession ? $req->session()->get('cart_session_id') : null;
 
             // NẾU KHÁCH CÓ THÊM SẢN PHẨM KHI CHƯA ĐĂNG NHẬP, SAU ĐÓ ĐĂNG NHẬP:
             // Tự động gộp các item từ session_id sang user_id của tài khoản mới đăng nhập
@@ -43,15 +58,17 @@ class CartController extends Controller
                     }
                 }
                 // Xóa session_id sau khi đã gộp xong
-                session()->forget('cart_session_id');
+                $req->session()->forget('cart_session_id');
             }
 
             return Cart::where('user_id', $userId);
         } else { 
-            $sessionId = session()->get('cart_session_id'); 
+            $sessionId = $hasSession ? $req->session()->get('cart_session_id') : null; 
             if (!$sessionId) { 
                 $sessionId = Str::uuid()->toString(); 
-                session()->put('cart_session_id', $sessionId); 
+                if ($hasSession) {
+                    $req->session()->put('cart_session_id', $sessionId); 
+                }
             } 
             return Cart::where('session_id', $sessionId); 
         } 
@@ -60,9 +77,18 @@ class CartController extends Controller
     /** 
      * 1. Hiển thị trang giỏ hàng và form thanh toán. 
      */ 
-    public function index() 
+    public function index(Request $request) 
     { 
-        $cartItems = $this->getCartQuery()->with('product')->get(); 
+        $cartItems = $this->getCartQuery($request)->with('product')->get(); 
+
+        if ($this->wantsJsonResponse($request)) {
+            return response()->json([
+                'success' => true,
+                'data' => $cartItems,
+                'cart_count' => $cartItems->sum('quantity'),
+            ], 200);
+        }
+
         return view('cart.index', compact('cartItems')); 
     } 
 
@@ -99,9 +125,9 @@ class CartController extends Controller
      */ 
     public function store(Request $request, $id = null) 
     { 
-        $authenticatedUser = Auth::user() ?? $request->user('sanctum');
+        $authenticatedUser = $this->resolveAuthenticatedUser($request);
         if (!$authenticatedUser) {
-            if ($request->wantsJson() || $request->ajax()) {
+            if ($this->wantsJsonResponse($request)) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Cần đăng nhập trước khi thêm sản phẩm vào giỏ hàng.',
@@ -111,13 +137,18 @@ class CartController extends Controller
             return redirect()->route('login')->with('error', 'Cần đăng nhập trước khi thêm sản phẩm vào giỏ hàng.');
         }
 
-        $productId = $id ?? $request->input('product_id'); 
-        $quantity = (int) $request->input('quantity', 1); 
-        $product = Product::findOrFail($productId); 
+        $validated = $request->validate([
+            'quantity' => 'nullable|integer|min:1|max:99',
+            'product_id' => 'nullable|integer',
+        ]);
+
+        $productId = $id ?? ($validated['product_id'] ?? null); 
+        $quantity = (int) ($validated['quantity'] ?? 1); 
+        $product = Product::where('is_active', true)->findOrFail($productId); 
 
         // Kiểm tra tồn kho 
         if ($product->stock_quantity < $quantity) { 
-            if ($request->wantsJson() || $request->ajax()) {
+            if ($this->wantsJsonResponse($request)) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Số lượng sản phẩm trong kho không đủ!',
@@ -127,27 +158,16 @@ class CartController extends Controller
         } 
 
         $userId = $authenticatedUser->id;
-        $sessionId = Auth::check() ? null : session()->get('cart_session_id'); 
-
-        if (!$userId && !$sessionId) { 
-            $sessionId = Str::uuid()->toString(); 
-            session()->put('cart_session_id', $sessionId); 
-        } 
+        $sessionId = null; 
 
         // Tìm xem sản phẩm đã có trong giỏ hàng của user/session này chưa 
-        $cartQuery = Cart::where('product_id', $productId); 
-        if ($userId) { 
-            $cartQuery->where('user_id', $userId); 
-        } else { 
-            $cartQuery->where('session_id', $sessionId); 
-        } 
-        
+        $cartQuery = Cart::where('product_id', $productId)->where('user_id', $userId); 
         $cartItem = $cartQuery->first(); 
 
         if ($cartItem) { 
             $newQuantity = $cartItem->quantity + $quantity; 
             if ($product->stock_quantity < $newQuantity) { 
-                if ($request->wantsJson() || $request->ajax()) {
+                if ($this->wantsJsonResponse($request)) {
                     return response()->json([
                         'success' => false,
                         'message' => 'Số lượng vượt quá sản phẩm có sẵn trong kho!',
@@ -165,16 +185,8 @@ class CartController extends Controller
             ]); 
         } 
 
-        $cartCountQuery = Cart::query();
-        if ($userId) {
-            $cartCountQuery->where('user_id', $userId);
-        } else {
-            $cartCountQuery->where('session_id', $sessionId);
-        }
-        $cartCount = $cartCountQuery->sum('quantity');
-
-        if ($request->wantsJson() || $request->ajax()) {
-            $cartItems = $this->getCartQuery()
+        if ($this->wantsJsonResponse($request)) {
+            $cartItems = $this->getCartQuery($request)
                 ->with('product')
                 ->get()
                 ->filter(function ($item) {
@@ -204,20 +216,39 @@ class CartController extends Controller
      */ 
     public function update(Request $request, $id) 
     { 
-        $request->validate([ 'quantity' => 'required|integer|min:1|max:99' ]); 
-        $cartItem = Cart::findOrFail($id); 
+        $validated = $request->validate([ 'quantity' => 'required|integer|min:1|max:99' ]); 
+        $cartItem = Cart::with('product')->findOrFail($id); 
+        $authenticatedUser = $this->resolveAuthenticatedUser($request);
 
-        if (Auth::check()) { 
-            if ($cartItem->user_id !== Auth::id()) { abort(403); } 
+        if ($authenticatedUser) { 
+            if ((int) $cartItem->user_id !== (int) $authenticatedUser->id) { abort(403); } 
         } else { 
-            if ($cartItem->session_id !== session()->get('cart_session_id')) { abort(403); } 
+            $sessionId = $request->hasSession() ? $request->session()->get('cart_session_id') : null;
+            if (!$sessionId || $cartItem->session_id !== $sessionId) { abort(403); } 
         } 
 
-        if ($cartItem->product->stock_quantity < $request->quantity) { 
+        if (!$cartItem->product || (int) $cartItem->product->stock_quantity < (int) $validated['quantity']) { 
+            if ($this->wantsJsonResponse($request)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Số lượng trong kho không đủ đáp ứng.',
+                ], 422);
+            }
             return redirect()->back()->with('error', 'Số lượng trong kho không đủ đáp ứng.'); 
         } 
 
-        $cartItem->update(['quantity' => $request->quantity]); 
+        $cartItem->update(['quantity' => (int) $validated['quantity']]); 
+
+        if ($this->wantsJsonResponse($request)) {
+            $cartCount = $this->getCartQuery($request)->sum('quantity');
+            return response()->json([
+                'success' => true,
+                'message' => 'Đã cập nhật số lượng giỏ hàng!',
+                'data' => $cartItem->fresh(),
+                'cart_count' => $cartCount,
+            ], 200);
+        }
+
         return redirect()->route('cart.index')->with('success', 'Đã cập nhật số lượng giỏ hàng!'); 
     } 
 
@@ -245,18 +276,20 @@ class CartController extends Controller
     public function destroy(Request $request, $id) 
     { 
         $cartItem = Cart::findOrFail($id); 
+        $authenticatedUser = $this->resolveAuthenticatedUser($request);
 
-        if (Auth::check()) { 
-            if ($cartItem->user_id !== Auth::id()) { abort(403); } 
+        if ($authenticatedUser) { 
+            if ((int) $cartItem->user_id !== (int) $authenticatedUser->id) { abort(403); } 
         } else { 
-            if ($cartItem->session_id !== session()->get('cart_session_id')) { abort(403); } 
+            $sessionId = $request->hasSession() ? $request->session()->get('cart_session_id') : null;
+            if (!$sessionId || $cartItem->session_id !== $sessionId) { abort(403); } 
         } 
 
         $cartItem->delete(); 
 
         // Tính lại tổng số lượng thực tế còn lại trong giỏ hàng
-        $userId = Auth::check() ? Auth::id() : null;
-        $sessionId = session()->get('cart_session_id');
+        $userId = $authenticatedUser ? $authenticatedUser->id : null;
+        $sessionId = $request->hasSession() ? $request->session()->get('cart_session_id') : null;
 
         $totalCountQuery = Cart::query();
         if ($userId) {
@@ -266,8 +299,8 @@ class CartController extends Controller
         }
         $cartCount = $totalCountQuery->sum('quantity');
 
-        // Nếu là gọi từ AJAX (popup offcanvas), trả về JSON chuẩn xác
-        if ($request->wantsJson() || $request->ajax()) {
+        // Nếu là gọi từ AJAX (popup offcanvas) hoặc API, trả về JSON chuẩn xác
+        if ($this->wantsJsonResponse($request)) {
             return response()->json([
                 'success' => true,
                 'message' => 'Đã xóa sản phẩm khỏi giỏ hàng.',
@@ -300,18 +333,39 @@ class CartController extends Controller
             'card_message'      => 'nullable|string|max:500', 
         ]); 
 
-        $cartItems = $this->getCartQuery()->with('product')->get(); 
+        $cartItems = $this->getCartQuery($request)->get();
         if ($cartItems->isEmpty()) { 
             return redirect()->route('cart.index')->with('error', 'Giỏ hàng của bạn đang trống!'); 
         } 
 
-        $totalPrice = 0; 
-        foreach ($cartItems as $item) { 
-            $totalPrice += $item->product->effective_price * $item->quantity; 
-        } 
-
         try { 
             DB::beginTransaction(); 
+
+            $totalPrice = 0;
+            $resolvedItems = [];
+
+            foreach ($cartItems as $item) {
+                $product = Product::lockForUpdate()->find($item->product_id);
+                $quantity = max(1, (int) $item->quantity);
+
+                if (!$product || (int) $product->stock_quantity < $quantity) {
+                    DB::rollBack();
+                    return redirect()->route('cart.index')
+                        ->with('error', 'Một sản phẩm trong giỏ hàng không còn đủ tồn kho.');
+                }
+
+                $subtotal = $product->effective_price * $quantity;
+                $totalPrice += $subtotal;
+                $resolvedItems[] = [
+                    'product' => $product,
+                    'product_id' => $product->id,
+                    'product_name' => $product->name,
+                    'image' => $product->image ?? $product->image_path,
+                    'price' => $product->effective_price,
+                    'quantity' => $quantity,
+                    'subtotal' => $subtotal,
+                ];
+            }
 
             $orderCode = 'BA-' . date('Ymd') . '-' . strtoupper(Str::random(5)); 
             $order = Order::create([ 
@@ -328,23 +382,22 @@ class CartController extends Controller
                 'order_status'   => 'pending', 
             ]); 
 
-            foreach ($cartItems as $item) { 
-                $subtotal = $item->product->effective_price * $item->quantity; 
+            foreach ($resolvedItems as $row) {
                 OrderItem::create([ 
                     'order_id'     => $order->id, 
-                    'product_id'   => $item->product_id, 
-                    'product_name' => $item->product->name, 
-                    'image'        => $item->product->image ?? $item->product->image_path, 
-                    'price'        => $item->product->effective_price, 
-                    'quantity'     => $item->quantity, 
-                    'subtotal'     => $subtotal, 
+                    'product_id'   => $row['product_id'],
+                    'product_name' => $row['product_name'],
+                    'image'        => $row['image'],
+                    'price'        => $row['price'],
+                    'quantity'     => $row['quantity'],
+                    'subtotal'     => $row['subtotal'],
                 ]); 
 
-                $item->product->decrement('stock_quantity', $item->quantity); 
+                $row['product']->decrement('stock_quantity', $row['quantity']);
             } 
 
             // Xóa sạch giỏ hàng sau khi đặt thành công 
-            $this->getCartQuery()->delete(); 
+            $this->getCartQuery($request)->delete(); 
 
             DB::commit(); 
 

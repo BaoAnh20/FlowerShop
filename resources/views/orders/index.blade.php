@@ -148,6 +148,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (status === 'paid') {
             return '<span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 rounded-pill fw-semibold"><i class="fa-solid fa-circle-check me-1"></i> Đã thanh toán</span>';
         }
+        if (status === 'refunded') {
+            return '<span class="badge bg-info-subtle text-info border border-info-subtle px-3 py-2 rounded-pill fw-semibold"><i class="fa-solid fa-rotate-left me-1"></i> Đã hoàn tiền</span>';
+        }
         if (status === 'failed') {
             return '<span class="badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-2 rounded-pill fw-semibold"><i class="fa-solid fa-circle-xmark me-1"></i> Thanh toán lỗi</span>';
         }
@@ -300,8 +303,9 @@ document.addEventListener("DOMContentLoaded", async () => {
             });
         } else if (currentFilter === 'custom' && customDateVal) {
             filtered = filtered.filter(order => {
-                const orderDate = new Date(order.created_at).toISOString().split('T')[0];
-                return orderDate === customDateVal;
+                const d = new Date(order.created_at);
+                const localIso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                return localIso === customDateVal;
             });
         }
 
@@ -375,7 +379,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             if (items.length > 0) {
                 items.forEach(item => {
                     const product = item.product || {};
-                    const pName = product.name || item.name || 'Sản phẩm hoa tươi';
+                    const pName = item.product_name || product.name || item.name || 'Sản phẩm hoa tươi';
                     const pPrice = Number(item.price || 0);
                     const pQty = item.quantity || 1;
 

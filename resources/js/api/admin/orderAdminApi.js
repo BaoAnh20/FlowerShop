@@ -71,5 +71,25 @@ export const orderAdminApi = {
             console.error('Lỗi khi cập nhật trạng thái đơn hàng (Admin):', error);
             return { success: false, message: 'Lỗi kết nối máy chủ' };
         }
+    },
+
+    // 4. Xử lý đối soát thanh toán muộn
+    async resolveAdminPaymentReview(orderId, reviewData) {
+        try {
+            const token = localStorage.getItem('auth_token') || '';
+            const response = await fetch(`/api/admin/orders/${orderId}/payment-review`, {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'Authorization': token ? 'Bearer ' + token : ''
+                },
+                body: JSON.stringify(reviewData)
+            });
+            return await response.json();
+        } catch (error) {
+            console.error('Lỗi khi xử lý đối soát thanh toán:', error);
+            return { success: false, message: 'Lỗi kết nối máy chủ' };
+        }
     }
 };

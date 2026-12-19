@@ -15,11 +15,15 @@ use Illuminate\Support\Str;
 
 class CheckoutController extends Controller
 {
-    private function getCartQuery()
+    private function getCartQuery(?Request $request = null)
     {
-        if (Auth::check()) {
-            $userId = Auth::id();
-            $sessionId = session()->get('cart_session_id');
+        $req = $request ?? request();
+        $authenticatedUser = Auth::user() ?? $req->user('sanctum');
+        $hasSession = $req->hasSession();
+
+        if ($authenticatedUser) {
+            $userId = $authenticatedUser->id;
+            $sessionId = $hasSession ? $req->session()->get('cart_session_id') : null;
 
             if ($sessionId) {
                 $guestCarts = Cart::where('session_id', $sessionId)->get();
@@ -38,22 +42,18 @@ class CheckoutController extends Controller
                         ]);
                     }
                 }
-                session()->forget('cart_session_id');
+                $req->session()->forget('cart_session_id');
             }
 
             return Cart::where('user_id', $userId);
         }
 
-        $sessionId = session()->get('cart_session_id');
+        $sessionId = $hasSession ? $req->session()->get('cart_session_id') : null;
 
         if (!$sessionId) {
-            $latestCart = Cart::whereNull('user_id')->latest('updated_at')->first();
-            if ($latestCart && $latestCart->session_id) {
-                $sessionId = $latestCart->session_id;
-                session()->put('cart_session_id', $sessionId);
-            } else {
-                $sessionId = Str::uuid()->toString();
-                session()->put('cart_session_id', $sessionId);
+            $sessionId = Str::uuid()->toString();
+            if ($hasSession) {
+                $req->session()->put('cart_session_id', $sessionId);
             }
         }
 
@@ -107,16 +107,12 @@ class CheckoutController extends Controller
                 $subtotal = (float) $price;
             }
         } else {
-            $rawCartItems = $this->getCartQuery()->with('product')->get();
-
-            if ($rawCartItems->isEmpty() && !Auth::check()) {
-                $rawCartItems = Cart::whereNull('user_id')->with('product')->get();
-            }
+            $rawCartItems = $this->getCartQuery($request)->with('product')->get();
 
             $groupedItems = [];
             foreach ($rawCartItems as $cartItem) {
                 $product = $cartItem->product;
-                if ($product) {
+                if ($product && $product->is_active) {
                     $pId = $product->id;
                     $price = $product->effective_price;
 
@@ -125,6 +121,7 @@ class CheckoutController extends Controller
                     } else {
                         $groupedItems[$pId] = [
                             'id'       => $pId,
+                            'cart_id'  => $cartItem->id,
                             'name'     => $product->name,
                             'price'    => (float) $price,
                             'original_price' => $product->has_discount ? (float) $product->price : null,
@@ -148,25 +145,34 @@ class CheckoutController extends Controller
         ], 200);
     }
 
-    private function resolveServerShippingFee(float $requestedFee, float $itemsSubtotal): float
+    private function resolveServerShippingFee(?string $zoneId, float $itemsSubtotal): ?float
     {
+        $cleanZoneId = trim((string) ($zoneId ?? ''));
+        if ($cleanZoneId === '') {
+            return null;
+        }
+
+        if ($cleanZoneId === 'ship_pickup') {
+            return 0.0;
+        }
+
         $zones = config('baflorist.shipping_zones', []);
         if (!is_array($zones) || empty($zones)) {
-            return max(0, $requestedFee);
+            return null;
         }
 
         foreach ($zones as $zone) {
-            $baseFee = (float) ($zone['fee'] ?? 0);
-            if (abs($baseFee - $requestedFee) < 0.01) {
+            if (($zone['id'] ?? '') === $cleanZoneId) {
+                $baseFee = (float) ($zone['fee'] ?? 0);
                 $isInnerCity = !empty($zone['inner_city']);
                 if ($isInnerCity && $itemsSubtotal >= 1000000) {
-                    return 0;
+                    return 0.0;
                 }
-                return $baseFee;
+                return max(0.0, $baseFee);
             }
         }
 
-        return max(0, $requestedFee);
+        return null;
     }
 
    public function store(Request $request)
@@ -183,19 +189,22 @@ class CheckoutController extends Controller
         DB::beginTransaction();
         try {
             $validated = $request->validate([
-                'sender_name'     => 'required|string|max:100',
-                'sender_phone'    => 'required|string|max:15',
-                'recipient_name'  => 'required|string|max:100',
-                'recipient_phone' => 'required|string|max:15',
-                'email'           => 'nullable|email|max:100',
-                'delivery_date'   => 'required|string',
-                'delivery_time'   => 'required|string',
-                'address'         => 'required|string|max:500',
-                'shipping_fee'    => 'required|numeric|min:0',
-                'card_message'    => 'nullable|string',
-                'note'            => 'nullable|string|max:500',
-                'items'           => 'required|array|min:1',
-                'is_buy_now'      => 'nullable|boolean'
+                'sender_name'      => 'required|string|max:100',
+                'sender_phone'     => 'required|string|max:15',
+                'recipient_name'   => 'required|string|max:100',
+                'recipient_phone'  => 'required|string|max:15',
+                'email'            => 'nullable|email|max:100',
+                'delivery_date'    => 'required|string',
+                'delivery_time'    => 'required|string',
+                'address'          => 'required|string|max:500',
+                'shipping_zone_id' => 'required|string|max:50',
+                'shipping_fee'     => 'nullable|numeric|min:0',
+                'card_message'     => 'nullable|string',
+                'note'             => 'nullable|string|max:500',
+                'items'            => 'required|array|min:1',
+                'items.*.id'       => 'required|integer|min:1',
+                'items.*.quantity' => 'required|integer|min:1|max:99',
+                'is_buy_now'       => 'nullable|boolean'
             ]);
         } catch (\Illuminate\Validation\ValidationException $e) {
             DB::rollBack();
@@ -223,11 +232,11 @@ class CheckoutController extends Controller
                 $product = Product::lockForUpdate()->find($item['id']);
                 $quantity = max(1, (int) $item['quantity']);
 
-                if (!$product) {
+                if (!$product || !$product->is_active) {
                     DB::rollBack();
                     return response()->json([
                         'success' => false,
-                        'message' => 'Sản phẩm không tồn tại trên hệ thống.',
+                        'message' => 'Sản phẩm không tồn tại hoặc đã ngừng kinh doanh.',
                     ], 422);
                 }
 
@@ -254,7 +263,14 @@ class CheckoutController extends Controller
                 ];
             }
 
-            $shippingFee = $this->resolveServerShippingFee((float) $validated['shipping_fee'], $itemsSubtotal);
+            $shippingFee = $this->resolveServerShippingFee($validated['shipping_zone_id'], $itemsSubtotal);
+            if ($shippingFee === null) {
+                DB::rollBack();
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Khu vực giao hàng không hợp lệ.',
+                ], 422);
+            }
             $totalPrice = $itemsSubtotal + $shippingFee;
 
             $deliveryInfo = $validated['delivery_date'] . ' (' . $validated['delivery_time'] . ')';
@@ -298,7 +314,7 @@ class CheckoutController extends Controller
             }
 
             if (empty($validated['is_buy_now'])) {
-                $this->getCartQuery()->delete();
+                $this->getCartQuery($request)->delete();
             }
 
             DB::commit();

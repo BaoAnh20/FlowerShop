@@ -5,6 +5,12 @@
 
 @push('styles')
 <style>
+    #adminToast,
+    #adminToast .toast-body,
+    #adminToast #toastMessage,
+    #adminToast #toastIcon {
+        color: #ffffff !important;
+    }
     .order-toolbar {
         background: #ffffff;
         border: 1px solid rgba(92, 13, 15, 0.12);
@@ -113,16 +119,25 @@
         padding-bottom: 0.28rem;
         cursor: pointer;
     }
+    .order-status-select:disabled,
+    .order-status-select.is-locked {
+        opacity: 0.62;
+        filter: saturate(0.65) brightness(1.06);
+        cursor: not-allowed;
+        background-image: none;
+        padding-right: 0.9rem !important;
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25) !important;
+    }
 </style>
 @endpush
 
 @section('content')
 <!-- Toast thông báo góc phải -->
 <div class="position-fixed top-0 end-0 p-3" style="z-index: 1080;">
-    <div id="adminToast" class="toast align-items-center text-white border-0 shadow-lg rounded-pill px-3 py-2" role="alert" aria-live="assertive" aria-atomic="true" style="background-color: #10b981; display: none;">
+    <div id="adminToast" class="toast align-items-center text-white shadow-lg rounded-pill px-3 py-2" role="alert" aria-live="assertive" aria-atomic="true" style="background-color: #10b981; border: 1px solid rgba(255, 255, 255, 0.25); display: none;">
         <div class="d-flex align-items-center">
             <div class="toast-body fw-semibold small">
-                <i class="fa-solid fa-circle-check me-2"></i>
+                <i id="toastIcon" class="fa-solid fa-circle-check me-2"></i>
                 <span id="toastMessage">Cập nhật thành công!</span>
             </div>
         </div>
@@ -156,6 +171,7 @@
                 <button type="button" class="btn rounded-pill fw-semibold order-filter-btn payment-filter-btn" data-payment-status="paid" onclick="selectPaymentStatus('paid')">Đã thanh toán</button>
                 <button type="button" class="btn rounded-pill fw-semibold order-filter-btn payment-filter-btn" data-payment-status="unpaid" onclick="selectPaymentStatus('unpaid')">Chưa thanh toán</button>
                 <button type="button" class="btn rounded-pill fw-semibold order-filter-btn payment-filter-btn" data-payment-status="failed" onclick="selectPaymentStatus('failed')">Thất bại</button>
+                <button type="button" class="btn rounded-pill fw-semibold order-filter-btn payment-filter-btn" data-payment-status="refunded" onclick="selectPaymentStatus('refunded')">Đã hoàn tiền</button>
             </div>
         </div>
     </div>
@@ -250,7 +266,8 @@
     const PAYMENT_BADGES = {
         paid: { label: 'Đã thanh toán', cls: 'bg-success-subtle text-success border border-success-subtle' },
         unpaid: { label: 'Chưa thanh toán', cls: 'bg-warning-subtle text-warning-emphasis border border-warning-subtle' },
-        failed: { label: 'Thất bại', cls: 'bg-danger-subtle text-danger border border-danger-subtle' }
+        failed: { label: 'Thất bại', cls: 'bg-danger-subtle text-danger border border-danger-subtle' },
+        refunded: { label: 'Đã hoàn tiền', cls: 'bg-secondary-subtle text-secondary border border-secondary-subtle' }
     };
 
     const filterState = {
@@ -273,11 +290,11 @@
 
     function escapeHtml(value) {
         return String(value ?? '')
-            .replace(/&/g, '\u0026')
-            .replace(/</g, '\u003c')
-            .replace(/>/g, '\u003e')
-            .replace(/"/g, '\u0022')
-            .replace(/'/g, '\u0027');
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
     }
 
     function getApiService() {
@@ -287,13 +304,30 @@
         return window.apiService;
     }
 
-    function showAdminToast(msg) {
+    let toastTimer = null;
+    let isUpdatingOrderStatus = false;
+
+function showAdminToast(msg, type = 'success') {
         const toast = document.getElementById('adminToast');
-        document.getElementById('toastMessage').innerText = msg;
+        const icon = document.getElementById('toastIcon');
+        const messageEl = document.getElementById('toastMessage');
+
+        const isError = type === 'error';
+        toast.style.backgroundColor = isError ? '#7b1113' : '#10b981';
+        toast.style.borderColor = isError ? 'rgba(92, 13, 15, 0.45)' : 'rgba(255, 255, 255, 0.25)';
+
+        if (icon) {
+            icon.className = isError
+                ? 'fa-solid fa-circle-exclamation me-2'
+                : 'fa-solid fa-circle-check me-2';
+        }
+
+        messageEl.innerText = msg;
         toast.style.display = 'block';
-        setTimeout(() => {
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
             toast.style.display = 'none';
-        }, 3000);
+        }, 3500);
     }
 
     function syncButtonGroup(selector, attrName, activeValue) {
@@ -450,8 +484,14 @@
         }
 
         tbody.innerHTML = orders.map(order => {
-            const senderName = escapeHtml(order.sender_name || (order.user ? order.user.name : 'Khách vãng lai'));
-            const senderPhone = escapeHtml(order.sender_phone || order.phone || (order.user ? order.user.phone : ''));
+            // const senderName = escapeHtml(order.sender_name || (order.user ? order.user.name : 'Khách vãng lai'));
+const isTerminalStatus = order.order_status === 'cancelled' || order.order_status === 'completed';
+const senderName = escapeHtml(
+    order.sender_name
+    || (order.user ? order.user.name : '')
+    || 'Khách hàng'
+);        
+    const senderPhone = escapeHtml(order.sender_phone || order.phone || (order.user ? order.user.phone : ''));
             const senderEmail = escapeHtml(order.email || (order.user ? order.user.email : ''));
             const deliveryTime = escapeHtml(formatDeliveryTime(order));
             const totalPrice = Number(order.total_price || 0).toLocaleString('vi-VN') + ' đ';
@@ -477,11 +517,18 @@
                         <span class="badge rounded-pill px-2.5 py-1 ${payInfo.cls}" style="font-size: 0.7rem;">
                             ${escapeHtml(payInfo.label)}
                         </span>
+                        ${order.payment_review_required ? `<div class="mt-1"><span class="badge bg-warning text-dark rounded-pill px-2 py-1" style="font-size: 0.65rem;"><i class="fa-solid fa-triangle-exclamation me-1"></i>Cần đối soát</span></div>` : ''}
                     </td>
                     <td>
-                        <select class="form-select form-select-sm text-white fw-semibold rounded-pill px-3 shadow-none border-0 order-status-select"
-                                style="background-color: ${currentBg};"
-                                onchange="changeOrderStatusInline(${Number(order.id)}, this)">
+
+                    
+                    <select class="form-select form-select-sm text-white fw-semibold rounded-pill px-3 shadow-none border-0 order-status-select ${isTerminalStatus ? 'is-locked' : ''}"
+        data-prev-status="${escapeHtml(order.order_status)}"
+        style="background-color: ${currentBg};"
+        title="${isTerminalStatus ? 'Trạng thái kết thúc, không thể chuyển tiếp' : 'Đổi trạng thái đơn hàng'}"
+        ${isTerminalStatus ? 'disabled' : ''}
+        onchange="changeOrderStatusInline(${Number(order.id)}, this)">
+
                             <option value="pending" ${order.order_status === 'pending' ? 'selected' : ''} style="background: #fff; color: #000;">Chờ xác nhận</option>
                             <option value="processing" ${order.order_status === 'processing' ? 'selected' : ''} style="background: #fff; color: #000;">Đang cắm hoa</option>
                             <option value="shipping" ${order.order_status === 'shipping' ? 'selected' : ''} style="background: #fff; color: #000;">Đang giao hàng</option>
@@ -501,33 +548,45 @@
         renderPagination();
     }
 
-    window.changeOrderStatusInline = async function(orderId, selectElement) {
+   window.changeOrderStatusInline = async function(orderId, selectElement) {
         const newStatus = selectElement.value;
-        selectElement.disabled = true;
+        const prevStatus = selectElement.dataset.prevStatus || newStatus;
 
-        try {
+        selectElement.disabled = true;
+        isUpdatingOrderStatus = true;
+
+      try {
             const response = await getApiService().updateAdminOrderStatus(orderId, { order_status: newStatus });
             if (response && response.success) {
-                showAdminToast('Cập nhật trạng thái thành công!');
+                selectElement.dataset.prevStatus = newStatus;
                 selectElement.style.backgroundColor = STATUS_COLORS[newStatus] || '#6b7280';
-                await loadAdminOrders();
+                showAdminToast('Cập nhật trạng thái thành công!');
             } else {
-                alert(response.message || 'Không thể cập nhật trạng thái.');
-                await loadAdminOrders();
+                selectElement.value = prevStatus;
+                selectElement.style.backgroundColor = STATUS_COLORS[prevStatus] || '#6b7280';
+                const rawMsg = (response?.message || '').toLowerCase();
+                const friendlyMsg = rawMsg.includes('luồng') || rawMsg.includes('trạng thái')
+                    ? 'Trạng thái đơn hàng đã chọn không hợp lệ!'
+                    : (response?.message || 'Chưa cập nhật được trạng thái đơn hàng.');
+                showAdminToast(friendlyMsg, 'error');
             }
-        } catch (error) {
+} catch (error) {
             console.error('Lỗi khi đổi trạng thái trực tiếp:', error);
-            alert('Lỗi kết nối đến máy chủ hoặc thiếu apiService.');
+            selectElement.value = prevStatus;
+            selectElement.style.backgroundColor = STATUS_COLORS[prevStatus] || '#6b7280';
+            showAdminToast('Chưa kết nối được với máy chủ, thử lại sau ít giây.', 'error');
         } finally {
             selectElement.disabled = false;
+            isUpdatingOrderStatus = false;
         }
     };
-
-    async function loadAdminOrders() {
+  async function loadAdminOrders({ silent = false } = {}) {
         const tbody = document.getElementById('adminOrdersTableBody');
-        tbody.innerHTML = `<tr><td colspan="7" class="text-center py-4 text-muted small"><i class="fa-solid fa-spinner fa-spin me-2"></i>Đang tải dữ liệu đơn hàng...</td></tr>`;
+        if (!silent) {
+            tbody.innerHTML = `<tr><td colspan="7" class="text-center py-4 text-muted small"><i class="fa-solid fa-spinner fa-spin me-2"></i>Đang tải dữ liệu đơn hàng...</td></tr>`;
+        }
 
-        try {
+try {
             const response = await getApiService().getAdminOrders(filterState);
 
             if (response && response.success && response.data) {
@@ -542,19 +601,26 @@
                 };
 
                 renderOrdersTable(liveOrders);
-            } else {
+            } else if (!silent) {
                 tbody.innerHTML = `<tr><td colspan="7" class="text-center py-4 text-danger small">Không thể tải dữ liệu đơn hàng từ máy chủ.</td></tr>`;
             }
         } catch (error) {
             console.error('Lỗi khi tải danh sách đơn hàng:', error);
-            tbody.innerHTML = `<tr><td colspan="7" class="text-center py-4 text-danger small">Lỗi kết nối hoặc window.apiService chưa sẵn sàng.</td></tr>`;
+            if (!silent) {
+                tbody.innerHTML = `<tr><td colspan="7" class="text-center py-4 text-danger small">Lỗi kết nối hoặc window.apiService chưa sẵn sàng.</td></tr>`;
+            }
         }
     }
-
-    document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', () => {
         syncAllFilterButtons();
         loadAdminOrders();
-        window.setInterval(loadAdminOrders, 10000);
+        window.setInterval(() => {
+            const activeEl = document.activeElement;
+            const isEditingSelect = activeEl && activeEl.classList && activeEl.classList.contains('order-status-select');
+            if (!isUpdatingOrderStatus && !isEditingSelect) {
+                loadAdminOrders({ silent: true });
+            }
+        }, 10000);
     });
 </script>
 @endpush

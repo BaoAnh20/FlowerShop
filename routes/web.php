@@ -91,14 +91,6 @@ Route::get('/profile', function () {
     return view('profile.index');
 })->name('profile.index');
 
-Route::put('/profile', function (Request $request) {
-    return redirect()->route('profile.index')->with('success', 'Cập nhật thông tin cá nhân thành công!');
-})->name('profile.update');
-
-Route::put('/profile/password', function (Request $request) {
-    return redirect()->route('profile.index')->with('success', 'Đổi mật khẩu thành công!');
-})->name('profile.password.update');
-
 // --- GIỎ HÀNG & THANH TOÁN ---
 Route::get('/cart', [CartController::class, 'index'])->name('cart.index');
 Route::get('/cart/popup', [CartController::class, 'popup'])->name('cart.popup');
@@ -133,30 +125,14 @@ Route::get('/orders/{id}', [OrderController::class, 'showWebOrder'])
 
 
 
-Route::post('/orders/{id}/reorder', [\App\Http\Controllers\Api\User\CartController::class, 'reorder'])
-    ->name('orders.reorder');
-
-
 // --- XÁC THỰC & KHÁC ---
 Route::get('/login', function () {
     return view('auth.login');
 })->name('login');
 
-Route::post('/login', function (Request $request) {
-    return redirect()->route('home')->with('success', 'Đăng nhập thành công!');
-})->name('login.store');
-
 Route::get('/register', function () {
     return view('auth.register');
 })->name('register');
-
-Route::post('/register', function (Request $request) {
-    return redirect()->route('home')->with('success', 'Tạo tài khoản thành công!');
-})->name('register.store');
-
-Route::post('/logout', function () {
-    return redirect()->route('home')->with('success', 'Đã đăng xuất!');
-})->name('logout');
 
 Route::get('/ve-baflorist', function () {
     return view('aboutus.index');
@@ -177,66 +153,60 @@ Route::prefix('admin')->name('admin.')->group(function () {
         return view('auth.login');
     })->name('login');
 
-    Route::post('/login', function (Request $request) {
-        return redirect()->route('admin.dashboard')->with('success', 'Đăng nhập quản trị thành công!');
-    })->name('login.submit');
+    Route::post('/login', [\App\Http\Controllers\Api\AuthController::class, 'adminLogin'])
+        ->name('login.submit');
 
-    Route::post('/logout', function () {
+    Route::post('/logout', function (Request $request) {
+        $user = $request->user('sanctum') ?? Auth::user();
+        if ($user && method_exists($user, 'currentAccessToken') && $user->currentAccessToken()) {
+            $token = $user->currentAccessToken();
+            if (method_exists($token, 'delete')) {
+                $token->delete();
+            }
+        }
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
         return redirect()->route('admin.login')->with('success', 'Đã đăng xuất quản trị!');
     })->name('logout');
 
-    Route::get('/', function () {
-        return view('admin.dashboard');
-    })->name('dashboard');
+    Route::middleware(['auth:sanctum', 'admin'])->group(function () {
+        Route::get('/', function () {
+            return view('admin.dashboard');
+        })->name('dashboard');
 
-    Route::get('/dashboard', function () {
-        return view('admin.dashboard');
+        Route::get('/dashboard', function () {
+            return view('admin.dashboard');
+        });
+
+        Route::get('/categories', function () {
+            return view('admin.products.categories');
+        })->name('categories.index');
+
+        Route::get('/products', function () {
+            return view('admin.products.index');
+        })->name('products.index');
+
+        Route::get('/products/categories', function () {
+            return view('admin.products.categories');
+        })->name('products.categories');
+
+        Route::get('/orders', function () {
+            return view('admin.orders.index');
+        })->name('orders.index');
+
+        Route::get('/orders/{id}', function ($id) {
+            $order = Order::with('orderItems.product', 'user', 'payments')->findOrFail($id);
+            return view('admin.orders.show', compact('order'));
+        })->name('orders.show');
+
+        Route::get('/users', function () {
+            return view('admin.users.index');
+        })->name('users.index');
+
+        Route::get('/statistics', function () {
+            return view('admin.statistics.index');
+        })->name('statistics.index');
     });
-
-    Route::get('/categories', function () {
-        return view('admin.categories.index');
-    })->name('categories.index');
-
-    Route::post('/categories', function (Request $request) {
-        return redirect()->route('admin.categories.index')->with('success', 'Thêm danh mục thành công!');
-    })->name('categories.store');
-
-    Route::put('/categories/{id}', function (Request $request, $id) {
-        return redirect()->route('admin.categories.index')->name('categories.index')->with('success', 'Cập nhật danh mục thành công!');
-    })->name('categories.update');
-
-    Route::delete('/categories/{id}', function ($id) {
-        return redirect()->route('admin.categories.index')->with('success', 'Đã xóa danh mục!');
-    })->name('categories.destroy');
-
-    // QUẢN LÝ SẢN PHẨM ADMIN
-// QUẢN LÝ SẢN PHẨM & DANH MỤC ADMIN
-    Route::get('/products', function () {
-        return view('admin.products.index');
-    })->name('products.index');
-
-    Route::get('/products/categories', function () {
-        return view('admin.products.categories');
-    })->name('products.categories');
-
-    // QUẢN LÝ ĐƠN HÀNG ADMIN
-    Route::get('/orders', function () {
-        return view('admin.orders.index');
-    })->name('orders.index');
-
-    Route::get('/orders/{id}', function ($id) {
-        $order = Order::with('orderItems.product', 'user', 'payments')->findOrFail($id);
-        return view('admin.orders.show', compact('order'));
-    })->name('orders.show');
-
-    Route::patch('/orders/{id}/status', [\App\Http\Controllers\Api\Admin\OrderController::class, 'updateStatus'])
-        ->name('orders.update_status');
-
-    Route::get('/users', function () {
-        return view('admin.users.index');
-    })->name('users.index');
-
-    Route::get('/statistics', function () {
-        return view('admin.statistics.index');
-    })->name('statistics.index');
 });

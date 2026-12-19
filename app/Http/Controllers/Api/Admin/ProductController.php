@@ -258,10 +258,23 @@ class ProductController extends Controller
         ]);
 
         $rawPath = trim($validated['main_image_path']);
-
-        $product->image = preg_match('/^https?:\/\//i', $rawPath)
+        $normalizedPath = preg_match('/^https?:\/\//i', $rawPath)
             ? $rawPath
             : basename($rawPath);
+
+        $matchesCurrent = $product->image === $normalizedPath;
+        $matchesSubImage = $product->images()
+            ->where('image_path', $normalizedPath)
+            ->exists();
+
+        if (!$matchesCurrent && !$matchesSubImage) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Ảnh được chọn không thuộc sản phẩm này.',
+            ], 422);
+        }
+
+        $product->image = $normalizedPath;
 
         $product->save();
 

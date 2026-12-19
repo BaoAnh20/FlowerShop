@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Order;
+use App\Models\Payment;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -63,6 +64,84 @@ class PaymentWebhookSecurityTest extends TestCase
         $this->assertSame('paid', $order->fresh()->payment_status);
     }
 
+    public function test_paid_order_rejects_webhook_with_wrong_amount(): void
+    {
+        config([
+            'baflorist.sepay.api_key' => 'test-webhook-secret',
+            'baflorist.sepay.account_number' => '1234567890',
+        ]);
+        $order = Order::create([
+            'order_code' => 'BAF-WRNG',
+            'name' => 'Test recipient',
+            'phone' => '0900000000',
+            'address' => 'Test address',
+            'sender_phone' => '0900000001',
+            'total_price' => 100000,
+            'payment_status' => 'paid',
+            'order_status' => 'processing',
+        ]);
+
+        $this->withHeader('X-Webhook-Token', 'test-webhook-secret')
+            ->postJson('/api/payments/webhook', [
+                'accountNumber' => '1234567890',
+                'transferType' => 'in',
+                'transferAmount' => 50000,
+                'content' => $order->order_code,
+                'id' => 'tx-test-wrong-amount',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonPath('message', 'Số tiền chuyển khoản không khớp với tổng đơn hàng.');
+
+        $this->assertSame('paid', $order->fresh()->payment_status);
+        $this->assertSame('processing', $order->fresh()->order_status);
+    }
+
+    public function test_paid_order_rejects_transaction_code_used_by_another_order(): void
+    {
+        config([
+            'baflorist.sepay.api_key' => 'test-webhook-secret',
+            'baflorist.sepay.account_number' => '1234567890',
+        ]);
+        $order = Order::create([
+            'order_code' => 'BAF-CNF1',
+            'name' => 'Test recipient',
+            'phone' => '0900000000',
+            'address' => 'Test address',
+            'sender_phone' => '0900000001',
+            'total_price' => 100000,
+            'payment_status' => 'paid',
+            'order_status' => 'processing',
+        ]);
+        $otherOrder = Order::create([
+            'order_code' => 'BAF-CNF2',
+            'name' => 'Other recipient',
+            'phone' => '0900000002',
+            'address' => 'Other address',
+            'sender_phone' => '0900000003',
+            'total_price' => 100000,
+            'payment_status' => 'paid',
+            'order_status' => 'processing',
+        ]);
+        Payment::create([
+            'order_id' => $otherOrder->id,
+            'transaction_code' => 'tx-used-by-other-order',
+            'amount' => 100000,
+            'payment_status' => 'success',
+            'paid_at' => now(),
+        ]);
+
+        $this->withHeader('X-Webhook-Token', 'test-webhook-secret')
+            ->postJson('/api/payments/webhook', [
+                'accountNumber' => '1234567890',
+                'transferType' => 'in',
+                'transferAmount' => 100000,
+                'content' => $order->order_code,
+                'id' => 'tx-used-by-other-order',
+            ])
+            ->assertConflict()
+            ->assertJsonPath('message', 'Mã giao dịch đã được sử dụng cho đơn hàng khác.');
+    }
+
     public function test_late_webhook_records_payment_without_reopening_cancelled_order(): void
     {
         config([
@@ -95,6 +174,8 @@ class PaymentWebhookSecurityTest extends TestCase
 
         $this->assertSame('paid', $order->fresh()->payment_status);
         $this->assertSame('cancelled', $order->fresh()->order_status);
+        $this->assertTrue((bool) $order->fresh()->payment_review_required);
+        $this->assertSame('late_payment', $order->fresh()->payment_resolution);
         $this->assertDatabaseHas('payments', [
             'order_id' => $order->id,
             'transaction_code' => 'tx-test-late-001',

@@ -25,7 +25,7 @@
             <div class="mb-3">
                 <h6 class="fw-bold text-dark small mb-2">1.1. Nội thành TP.HCM</h6>
                 <ul class="text-secondary small mb-0 ps-3 d-flex flex-column gap-1" style="line-height: 1.8;">
-                    <li>Giao hàng trong ngày với đơn đặt trước 14:00.</li>
+                    <li>Giao hàng trong ngày.</li>
                     <li>Thời gian giao: 8:00 - 21:00 hàng ngày.</li>
                     <li>Có thể chọn khung giờ giao cụ thể (buổi sáng, chiều, tối).</li>
                 </ul>
@@ -44,7 +44,7 @@
                 <ul class="text-secondary small mb-0 ps-3 d-flex flex-column gap-1" style="line-height: 1.8;">
                     <li>Liên hệ trước để được tư vấn về khả năng giao hàng.</li>
                     <li>Thời gian giao: 2-3 ngày tùy khu vực.</li>
-                    <li>Một số vùng sâu vùng xa có thể không hỗ trợ giao hàng.</li>
+                    <li>Một số khu vực ở xa có thể không hỗ trợ giao hàng.</li>
                 </ul>
             </div>
         </div>
@@ -55,7 +55,7 @@
         <div>
             <h5 class="fw-bold text-dark mb-3" style="font-family: var(--font-heading);">2. Thời gian giao hàng</h5>
             <ul class="text-secondary small mb-3 ps-3 d-flex flex-column gap-2" style="line-height: 1.8;">
-                <li><strong>Giao chuẩn giờ:</strong> Giao đúng khung giờ khách hàng yêu cầu (sai số ±30 phút).</li>
+                <li><strong>Giao theo yêu cầu:</strong> Giao đúng khung giờ khách hàng đã đặt.</li>
                 <li><strong>Giao trong ngày:</strong> Giao bất kỳ lúc nào trong ngày từ 8:00 - 21:00.</li>
                 <li><strong>Giao gấp:</strong> Đơn hàng cần giao trong vòng 2-3 giờ (phụ thu phí giao gấp).</li>
             </ul>
@@ -198,7 +198,7 @@
                     <div class="p-3 rounded-3 bg-white text-center h-100 border shadow-sm">
                         <span class="badge rounded-circle bg-primary-custom mb-2">4</span>
                         <h6 class="fw-bold text-dark small mb-1">Hoàn tất</h6>
-                        <small class="text-muted d-block" style="font-size: 0.75rem;">Chụp ảnh xác nhận gửi cho người đặt.</small>
+                        <small class="text-muted d-block" style="font-size: 0.75rem;">Xác nhận giao hàng thành công.</small>
                     </div>
                 </div>
             </div>
@@ -236,7 +236,7 @@
             <div>
                 <h6 class="fw-bold text-dark small mb-2">6.2. Ngày lễ lớn</h6>
                 <p class="text-secondary small mb-0" style="line-height: 1.8;">
-                    Vào các dịp Valentine, 8/3, 20/10, 20/11... lượng đơn hàng tăng cao có thể ảnh hưởng đến thời gian giao. BAFlorist khuyến khích quý khách đặt hàng sớm và linh hoạt về khung giờ nhận hoa.
+                    Vào các dịp Valentine, 8/3, 20/10, 20/11... lượng đơn hàng tăng cao có thể ảnh hưởng đến thời gian giao. BAFlorist khuyến khích quý khách đặt hàng sớm để linh hoạt về khung giờ nhận hoa.
                 </p>
             </div>
         </div>

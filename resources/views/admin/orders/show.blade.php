@@ -31,6 +31,7 @@
         'paid'   => ['label' => 'Đã thanh toán', 'cls' => 'bg-success-subtle text-success border border-success-subtle'],
         'unpaid' => ['label' => 'Chưa thanh toán', 'cls' => 'bg-warning-subtle text-warning-emphasis border border-warning-subtle'],
         'failed' => ['label' => 'Thanh toán thất bại', 'cls' => 'bg-danger-subtle text-danger border border-danger-subtle'],
+        'refunded' => ['label' => 'Đã hoàn tiền', 'cls' => 'bg-secondary-subtle text-secondary border border-secondary-subtle'],
     ];
     $currentPaymentStatus = $paymentStatusLabels[$order->payment_status] ?? [
         'label' => strtoupper((string) ($order->payment_status ?? 'unpaid')),
@@ -93,7 +94,14 @@
                              onerror="this.onerror=null;this.src='{{ $fallbackImg }}';">
                         <div>
                             <h6 class="fw-bold mb-1 text-dark small">{{ $item->product_name }}</h6>
-                            <small class="text-muted">Mã SP: #{{ $item->product_id }} | Số lượng: x{{ $item->quantity }}</small>
+                            <small class="text-muted">
+                                @if($item->product_id)
+                                    Mã SP: #{{ $item->product_id }} |
+                                @else
+                                    Sản phẩm đã xóa |
+                                @endif
+                                Số lượng: x{{ $item->quantity }}
+                            </small>
                         </div>
                     </div>
                     <span class="price-number fw-bold text-dark">{{ number_format($item->subtotal ?? ($item->price * $item->quantity), 0, ',', '.') }} đ</span>
@@ -208,8 +216,26 @@
                 <option value="unpaid" {{ ($order->payment_status ?? 'unpaid') === 'unpaid' ? 'selected' : '' }}>Chưa thanh toán</option>
                 <option value="paid" {{ ($order->payment_status ?? '') === 'paid' ? 'selected' : '' }}>Đã thanh toán</option>
                 <option value="failed" {{ ($order->payment_status ?? '') === 'failed' ? 'selected' : '' }}>Thất bại</option>
+                @if($order->payment_status === 'refunded')
+                    <option value="refunded" selected disabled>Đã hoàn tiền</option>
+                @endif
             </select>
         </div>
+
+        @if($order->payment_review_required)
+            <div class="card border-warning shadow-sm bg-white p-4 mb-4" style="border-radius: 16px;">
+                <h6 class="fw-bold mb-2 text-warning">Cần đối soát thanh toán</h6>
+                <p class="small text-muted mb-3">{{ $order->payment_review_reason }}</p>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-outline-danger btn-sm" onclick="resolvePaymentReview('refund')">
+                        Hoàn tiền
+                    </button>
+                    <button type="button" class="btn btn-success btn-sm" onclick="resolvePaymentReview('fulfill')">
+                        Xác nhận giao hàng
+                    </button>
+                </div>
+            </div>
+        @endif
 
         <!-- Thông tin người đặt -->
         <div class="card border-0 shadow-sm bg-white p-4 mb-4" style="border-radius: 16px;">
@@ -263,7 +289,8 @@
     const DETAIL_PAYMENT_MAP = {
         paid: { label: 'Đã thanh toán', cls: 'bg-success-subtle text-success border border-success-subtle' },
         unpaid: { label: 'Chưa thanh toán', cls: 'bg-warning-subtle text-warning-emphasis border border-warning-subtle' },
-        failed: { label: 'Thanh toán thất bại', cls: 'bg-danger-subtle text-danger border border-danger-subtle' }
+        failed: { label: 'Thanh toán thất bại', cls: 'bg-danger-subtle text-danger border border-danger-subtle' },
+        refunded: { label: 'Đã hoàn tiền', cls: 'bg-secondary-subtle text-secondary border border-secondary-subtle' }
     };
 
     function getApiService() {
@@ -347,7 +374,27 @@
         const selectEl = document.getElementById('detailPaymentStatusSelect');
         if (selectEl) selectEl.disabled = true;
         try {
-            const res = await getApiService().updateAdminOrderStatus(DETAIL_ORDER_ID, { payment_status: newPaymentStatus });
+            const reason = window.prompt('Nhập lý do cập nhật trạng thái thanh toán:');
+            if (!reason || reason.trim() === '') {
+                await refreshOrderDetail();
+                return;
+            }
+
+            const payload = {
+                payment_status: newPaymentStatus,
+                reason: reason.trim()
+            };
+
+            if (newPaymentStatus === 'paid') {
+                const transactionCode = window.prompt('Nhập mã giao dịch thanh toán:');
+                if (!transactionCode || transactionCode.trim() === '') {
+                    await refreshOrderDetail();
+                    return;
+                }
+                payload.transaction_code = transactionCode.trim();
+            }
+
+            const res = await getApiService().updateAdminOrderStatus(DETAIL_ORDER_ID, payload);
             if (res && res.success) {
                 showDetailToast('Đã cập nhật trạng thái thanh toán!');
                 await refreshOrderDetail();
@@ -359,6 +406,27 @@
             alert('Lỗi kết nối hoặc thiếu apiService.');
         } finally {
             if (selectEl) selectEl.disabled = false;
+        }
+    };
+
+    window.resolvePaymentReview = async function(resolution) {
+        const reason = window.prompt(
+            resolution === 'refund'
+                ? 'Nhập lý do hoàn tiền:'
+                : 'Nhập lý do xác nhận giao hàng:'
+        );
+        if (!reason || reason.trim() === '') return;
+
+        const res = await getApiService().resolveAdminPaymentReview(DETAIL_ORDER_ID, {
+            resolution,
+            reason: reason.trim()
+        });
+
+        if (res && res.success) {
+            showDetailToast('Đã xử lý đối soát thanh toán!');
+            window.location.reload();
+        } else {
+            alert(res.message || 'Không thể xử lý đối soát thanh toán.');
         }
     };
 

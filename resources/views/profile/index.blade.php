@@ -44,6 +44,16 @@
                         <small class="text-muted" style="font-size: 0.72rem;">Email dùng để định danh tài khoản và không thể thay đổi.</small>
                     </div>
 
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small text-secondary">Số điện thoại</label>
+                        <input type="tel" id="profilePhone" name="phone" class="form-control rounded-pill px-3 py-2 bg-light border-0 shadow-none" placeholder="Nhập số điện thoại liên hệ">
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small text-secondary">Địa chỉ mặc định</label>
+                        <input type="text" id="profileAddress" name="address" class="form-control rounded-pill px-3 py-2 bg-light border-0 shadow-none" placeholder="Số nhà, đường, phường, quận...">
+                    </div>
+
                     <button type="submit" id="updateProfileBtn" class="btn btn-primary-custom w-100 rounded-pill py-2 fw-bold text-white shadow-sm mt-3">
                         Cập nhật thông tin
                     </button>
@@ -117,7 +127,7 @@
         }
     }
 
-    document.addEventListener("DOMContentLoaded", function () {
+    document.addEventListener("DOMContentLoaded", async function () {
         const token = localStorage.getItem('auth_token');
         const userInfoStr = localStorage.getItem('user_info');
         const alertBox = document.getElementById('profileAlert');
@@ -127,22 +137,54 @@
         setupTogglePassword('togglePass2', 'newPassword', 'iconPass2');
         setupTogglePassword('togglePass3', 'confirmPassword', 'iconPass3');
 
-        // 1. Tự động điền dữ liệu thật từ localStorage vào form
+        function fillProfileForm(user) {
+            if (!user) return;
+            const nameEl = document.getElementById('profileName');
+            const emailEl = document.getElementById('profileEmail');
+            const phoneEl = document.getElementById('profilePhone');
+            const addressEl = document.getElementById('profileAddress');
+            if (nameEl) nameEl.value = user.name || '';
+            if (emailEl) emailEl.value = user.email || '';
+            if (phoneEl) phoneEl.value = user.phone || '';
+            if (addressEl) addressEl.value = user.address || '';
+        }
+
+        // 1. Điền tạm từ localStorage sau đó đồng bộ mới nhất từ /api/profile
         if (userInfoStr) {
             try {
-                const user = JSON.parse(userInfoStr);
-                if (document.getElementById('profileName')) {
-                    document.getElementById('profileName').value = user.name || 'Test';
-                }
-                if (document.getElementById('profileEmail')) {
-                    document.getElementById('profileEmail').value = user.email || 'test@gmail.com';
-                }
+                fillProfileForm(JSON.parse(userInfoStr));
             } catch (e) {
                 console.error('Lỗi đọc user_info:', e);
             }
-        } else {
-            if (document.getElementById('profileName')) document.getElementById('profileName').value = 'Test';
-            if (document.getElementById('profileEmail')) document.getElementById('profileEmail').value = 'test@gmail.com';
+        }
+
+        if (!token) {
+            window.location.href = '/login';
+            return;
+        }
+
+        try {
+            const res = await fetch('/api/profile', {
+                headers: {
+                    'Accept': 'application/json',
+                    'Authorization': 'Bearer ' + token
+                }
+            });
+            if (res.status === 401) {
+                localStorage.removeItem('auth_token');
+                localStorage.removeItem('user_info');
+                window.location.href = '/login';
+                return;
+            }
+            if (res.ok) {
+                const payload = await res.json();
+                if (payload?.user) {
+                    fillProfileForm(payload.user);
+                    localStorage.setItem('user_info', JSON.stringify(payload.user));
+                }
+            }
+        } catch (err) {
+            console.error('Lỗi tải hồ sơ:', err);
         }
 
         // 2. Xử lý submit form Cập nhật thông tin cá nhân qua API
@@ -150,7 +192,9 @@
         if (profileForm) {
             profileForm.addEventListener('submit', async function(e) {
                 e.preventDefault();
-                const nameVal = document.getElementById('profileName').value;
+                const nameVal = document.getElementById('profileName').value.trim();
+                const phoneVal = document.getElementById('profilePhone').value.trim();
+                const addressVal = document.getElementById('profileAddress').value.trim();
                 
                 try {
                     const response = await fetch('/api/profile', {
@@ -160,14 +204,23 @@
                             'Accept': 'application/json',
                             'Authorization': 'Bearer ' + token
                         },
-                        body: JSON.stringify({ name: nameVal })
+                        body: JSON.stringify({
+                            name: nameVal,
+                            phone: phoneVal || null,
+                            address: addressVal || null
+                        })
                     });
                     
                     const result = await response.json();
                     if (response.ok) {
-                        let user = JSON.parse(localStorage.getItem('user_info') || '{}');
-                        user.name = nameVal;
-                        localStorage.setItem('user_info', JSON.stringify(user));
+                        const updatedUser = result.user || {
+                            ...JSON.parse(localStorage.getItem('user_info') || '{}'),
+                            name: nameVal,
+                            phone: phoneVal || null,
+                            address: addressVal || null
+                        };
+                        localStorage.setItem('user_info', JSON.stringify(updatedUser));
+                        fillProfileForm(updatedUser);
 
                         alertBox.className = 'alert alert-success border-0 rounded-4 shadow-sm p-3 mb-4';
                         alertBox.innerHTML = '<i class="fa-solid fa-circle-check me-2"></i> Cập nhật thông tin thành công!';

@@ -18,42 +18,43 @@ class ProductController extends Controller
 
             // 1. Lọc theo danh mục (Hỗ trợ 1 ID hoặc nhiều ID cách nhau bằng dấu phẩy)
             if ($request->has('category_id') && !empty($request->category_id)) {
-                $categoryIds = array_filter(explode(',', $request->category_id), function($id) {
+                $categoryIds = array_values(array_map('trim', array_filter(explode(',', (string) $request->category_id), function($id) {
                     return is_numeric(trim($id));
-                });
+                })));
                 
                 if (!empty($categoryIds)) {
                     if (count($categoryIds) > 1) {
                         $query->whereIn('category_id', $categoryIds);
                     } else {
-                        $query->where('category_id', trim($categoryIds[0]));
+                        $query->where('category_id', $categoryIds[0]);
                     }
                 }
             }
 
-            // 2. Lọc theo khoảng giá (price_ranges) tương thích kiểu NUMERIC của PostgreSQL
+            // 2. Lọc theo khoảng giá (price_ranges) dùng giá hiệu dụng (ưu tiên sale_price hợp lệ)
+            $effectivePriceExpr = 'CASE WHEN sale_price IS NOT NULL AND sale_price > 0 AND sale_price < price THEN sale_price ELSE price END';
             if ($request->has('price_ranges') && !empty($request->price_ranges)) {
-                $ranges = explode(',', $request->price_ranges);
-                $query->where(function($mainQuery) use ($ranges) {
+                $ranges = explode(',', (string) $request->price_ranges);
+                $query->where(function($mainQuery) use ($ranges, $effectivePriceExpr) {
                     foreach ($ranges as $range) {
                         switch (trim($range)) {
                             case 'under_500':
-                                $mainQuery->orWhere('price', '<', 500000);
+                                $mainQuery->orWhereRaw("({$effectivePriceExpr}) < ?", [500000]);
                                 break;
                             case '500_1000':
-                                $mainQuery->orWhereBetween('price', [500000, 1000000]);
+                                $mainQuery->orWhereRaw("({$effectivePriceExpr}) BETWEEN ? AND ?", [500000, 1000000]);
                                 break;
                             case '1000_1500':
-                                $mainQuery->orWhereBetween('price', [1000000, 1500000]);
+                                $mainQuery->orWhereRaw("({$effectivePriceExpr}) BETWEEN ? AND ?", [1000000, 1500000]);
                                 break;
                             case '1500_2000':
-                                $mainQuery->orWhereBetween('price', [1500000, 2000000]);
+                                $mainQuery->orWhereRaw("({$effectivePriceExpr}) BETWEEN ? AND ?", [1500000, 2000000]);
                                 break;
                             case '2000_3000':
-                                $mainQuery->orWhereBetween('price', [2000000, 3000000]);
+                                $mainQuery->orWhereRaw("({$effectivePriceExpr}) BETWEEN ? AND ?", [2000000, 3000000]);
                                 break;
                             case 'above_3000':
-                                $mainQuery->orWhere('price', '>', 3000000);
+                                $mainQuery->orWhereRaw("({$effectivePriceExpr}) > ?", [3000000]);
                                 break;
                         }
                     }
@@ -90,10 +91,10 @@ class ProductController extends Controller
             if ($request->has('sort') && !empty($request->sort)) {
                 switch ($request->sort) {
                     case 'price_asc':
-                        $query->orderBy('price', 'asc');
+                        $query->orderByRaw("({$effectivePriceExpr}) ASC");
                         break;
                     case 'price_desc':
-                        $query->orderBy('price', 'desc');
+                        $query->orderByRaw("({$effectivePriceExpr}) DESC");
                         break;
                     case 'latest':
                         $query->orderBy('created_at', 'desc');
@@ -152,7 +153,9 @@ class ProductController extends Controller
 
     public function show($id) 
     { 
-        $product = Product::with(['category', 'images'])->find($id);
+        $product = Product::with(['category', 'images'])
+            ->where('is_active', true)
+            ->find($id);
         if (!$product) { 
             return response()->json([ 'success' => false, 'message' => 'Không tìm thấy sản phẩm hoa này!' ], 404); 
         } 
